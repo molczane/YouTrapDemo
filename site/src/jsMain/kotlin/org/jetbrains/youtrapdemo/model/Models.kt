@@ -30,7 +30,7 @@ data class GraphModel(
     val edges: List<EdgeModel>,
 )
 
-fun GraphModel.isNotEmpty() = nodes.isNotEmpty() && edges.isNotEmpty()
+fun GraphModel.isNotEmpty() = nodes.isNotEmpty() || edges.isNotEmpty()
 
 @Serializable
 data class ProjectDto(val id: String, val key: String, val name: String)
