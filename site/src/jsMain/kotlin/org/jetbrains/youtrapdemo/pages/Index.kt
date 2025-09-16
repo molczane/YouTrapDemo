@@ -149,7 +149,7 @@ fun MainPage() {
                     GraphCanvas(model, uiConfig.stateColors)
                 }
             }
-            ProjectSidebar(projects, selectedProjectId) { id -> selectedProjectId = id }
+            ProjectSidebar(projects, selectedProjectId, uiConfig) { id -> selectedProjectId = id }
         }
     }
 }
