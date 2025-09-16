@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kobweb.application)
     alias(libs.plugins.kobwebx.markdown)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 group = "org.jetbrains.youtrapdemo"
@@ -21,7 +22,7 @@ kobweb {
 kotlin {
     // This example is frontend only. However, for a fullstack app, you can uncomment the includeServer parameter
     // and the `jvmMain` source set below.
-    configAsKobwebApplication("youtrapdemo" /*, includeServer = true*/)
+    configAsKobwebApplication("youtrapdemo" , includeServer = true)
 
     sourceSets {
 //        commonMain.dependencies {
@@ -37,11 +38,14 @@ kotlin {
             // Uncomment the following if you want access to a large set of font-awesome icons:
             // implementation(libs.silk.icons.fa)
             implementation(libs.kobwebx.markdown)
+            implementation(npm("cytoscape", "3.26.0"))
         }
 
         // Uncomment the following if you pass `includeServer = true` into the `configAsKobwebApplication` call.
-//        jvmMain.dependencies {
-//            compileOnly(libs.kobweb.api) // Provided by Kobweb backend at runtime
-//        }
+        jvmMain.dependencies {
+            compileOnly(libs.kobweb.api) // Provided by Kobweb backend at runtime
+            implementation(libs.kobwebx.serialization.kotlinx)
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+        }
     }
 }
