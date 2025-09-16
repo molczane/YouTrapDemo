@@ -1,6 +1,7 @@
 package org.jetbrains.youtrapdemo.pages
 
 import androidx.compose.runtime.*
+import com.varabyte.kobweb.browser.http.FetchDefaults.Headers
 import com.varabyte.kobweb.browser.http.http
 import com.varabyte.kobweb.core.Page
 import com.varabyte.kobweb.core.rememberPageContext
@@ -22,6 +23,7 @@ import org.jetbrains.youtrapdemo.model.UiConfig
 import org.jetbrains.youtrapdemo.model.UserProfile
 import kotlinx.serialization.json.Json
 import org.jetbrains.youtrapdemo.model.isNotEmpty
+
 
 val json = Json {
     ignoreUnknownKeys = true
@@ -49,6 +51,20 @@ fun MainPage() {
     var error by remember { mutableStateOf<String?>(null) }
 
     var searchJob by remember { mutableStateOf<Job?>(null) }
+
+    val currentUrl by remember { mutableStateOf(window.location.href) }
+
+    var jwtToken by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(currentUrl) {
+        if(currentUrl.contains("token=")) {
+            jwtToken = window.location.search
+                .substringAfter("token=")
+            val headers = mapOf("Authorization" to "Bearer $jwtToken")
+            val response = window.http.get("https://youtrapbackend.onrender.com/api/user/me", headers).decodeToString()
+            println("Response: $response")
+        }
+    }
 
     LaunchedEffect(Unit) {
         // Fetch user

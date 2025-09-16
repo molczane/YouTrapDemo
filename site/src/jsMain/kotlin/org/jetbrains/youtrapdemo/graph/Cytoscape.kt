@@ -20,14 +20,38 @@ external fun cytoscape(options: dynamic = definedExternally): dynamic
 
 private fun toCytoscapeElements(nodes: List<IssueNode>, edges: List<EdgeModel>): Array<dynamic> {
     val list = mutableListOf<dynamic>()
+
+    fun obj(): dynamic = js("{}")
+
     nodes.forEach { n ->
-        list.add(js("({ data: { id: n.id, label: n.key + ' ' + n.summary, url: n.url, state: n.state.name } })"))
+        val data = obj()
+        data.id = n.id.toString()
+        data.label = "${n.key} ${n.summary}"
+        data.url = n.url?.toString() ?: ""
+        data.state = n.state.name // enum name, becomes string
+
+        val el = obj()
+        el.data = data
+        list.add(el)
     }
+
     edges.forEach { e ->
-        list.add(js("({ data: { id: e.fromId + '->' + e.toId, source: e.fromId, target: e.toId, label: e.label, color: e.color } })"))
+        val data = obj()
+        data.id = "${e.fromId}->${e.toId}"
+        data.source = e.fromId.toString()
+        data.target = e.toId.toString()
+        data.label = e.label?.toString() ?: ""
+        // Ensure color is a valid CSS color string, e.g. "#RRGGBB" or "rgb(...)"
+        data.color = e.color?.toString() ?: "#888888"
+
+        val el = obj()
+        el.data = data
+        list.add(el)
     }
+
     return list.toTypedArray()
 }
+
 
 @Composable
 fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
@@ -39,6 +63,7 @@ fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
         style {
             width(100.percent)
             height(100.percent)
+            property("background-color", "#FFF")
         }
     })
 
@@ -46,7 +71,48 @@ fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
         val root = document.getElementById(containerId) as HTMLElement?
         if (root != null) {
             cyInstance?.destroy()
-            val cy = cytoscape(js("({ container: root, elements: toCytoscapeElements(model.nodes, model.edges), style: [ { selector: 'node', style: { 'background-color': function(ele){ var s = ele.data('state'); return stateColors[s] || '#888'; }, 'label': 'data(label)', 'font-size': 10 } }, { selector: 'edge', style: { 'curve-style': 'bezier', 'target-arrow-shape': 'triangle', 'line-color': 'data(color)', 'target-arrow-color': 'data(color)', 'width': 2, 'label': 'data(label)', 'font-size': 8 } } ], layout: { name: 'cose' } })"))
+
+            val bgColorFn: (dynamic) -> Any = { ele ->
+                val s = ele.data("state") as String
+                stateColors[s] ?: "#888"
+            }
+
+            val coreStyle = js("({})")
+            coreStyle.selector = "core"
+            coreStyle.style = js("({})")
+            coreStyle.style["background-color"] = "#FFF" // white background
+
+
+            val nodeStyle = js("({})")
+            nodeStyle.selector = "node"
+            nodeStyle.style = js("({})")
+            nodeStyle.style["background-color"] = bgColorFn
+            nodeStyle.style["label"] = "data(label)"
+            nodeStyle.style["font-size"] = 10
+
+            val edgeStyle = js("({})")
+            edgeStyle.selector = "edge"
+            edgeStyle.style = js("({})")
+            edgeStyle.style["curve-style"] = "bezier"
+            edgeStyle.style["target-arrow-shape"] = "triangle"
+            edgeStyle.style["line-color"] = "data(color)"
+            edgeStyle.style["target-arrow-color"] = "data(color)"
+            edgeStyle.style["width"] = 2
+            edgeStyle.style["label"] = "data(label)"
+            edgeStyle.style["font-size"] = 8
+
+            val layout = js("({})")
+            layout.name = "cose"
+
+            val options = js("({})")
+            options.container = root
+            options.elements = toCytoscapeElements(model.nodes, model.edges)
+            console.log("Elements:", js("JSON.stringify")(options.elements))
+
+            options.style = arrayOf(coreStyle, nodeStyle, edgeStyle)
+            options.layout = layout
+
+            val cy = cytoscape(options)
             cy.on("tap", "node") { evt: dynamic ->
                 val url = evt.target.data("url") as String
                 window.open(url, "_blank")
