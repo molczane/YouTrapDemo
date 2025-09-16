@@ -1,6 +1,7 @@
 package org.jetbrains.youtrapdemo.pages
 
 import androidx.compose.runtime.*
+import com.varabyte.kobweb.browser.http.http
 import com.varabyte.kobweb.core.Page
 import com.varabyte.kobweb.core.rememberPageContext
 import com.varabyte.kobweb.silk.components.text.SpanText
@@ -19,6 +20,13 @@ import org.jetbrains.youtrapdemo.model.GraphModel
 import org.jetbrains.youtrapdemo.model.ProjectDto
 import org.jetbrains.youtrapdemo.model.UiConfig
 import org.jetbrains.youtrapdemo.model.UserProfile
+import kotlinx.serialization.json.Json
+import org.jetbrains.youtrapdemo.model.isNotEmpty
+
+val json = Json {
+    ignoreUnknownKeys = true
+    // optional: isLenient = true, explicitNulls = false, encodeDefaults = true, prettyPrint = false, etc.
+}
 
 @Page("/")
 @Composable
@@ -49,11 +57,22 @@ fun MainPage() {
             ctx.router.navigateTo("/login")
             return@LaunchedEffect
         }
-        user = meResp.json().await().unsafeCast<UserProfile>()
+
+        val userEndpointResponse = window.http.get("/api/auth/me").decodeToString()
+        user = userEndpointResponse.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserProfile>(it) }
+        println("User: $user")
+
         // Load config and projects
-        uiConfig = window.fetch("/api/config").await().json().await().unsafeCast<UiConfig>()
-        projects = window.fetch("/api/projects").await().json().await().unsafeCast<Array<ProjectDto>>().toList()
+        val uiConfigEndpointResponse = window.http.get("/api/config").decodeToString()
+        uiConfig = uiConfigEndpointResponse.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UiConfig>(it) } ?: UiConfig()
+        println("Config: $uiConfig")
+
+        val projectsEndpointResponse = window.http.get("/api/projects").decodeToString()
+        projects = projectsEndpointResponse.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<ProjectDto>>(it) } ?: emptyList()
+        println("Projects: $projects")
+
         selectedProjectId = projects.firstOrNull()?.id
+        println("Selected project: $selectedProjectId")
     }
 
     fun reloadGraph() {
@@ -74,13 +93,13 @@ fun MainPage() {
                         append(js("encodeURIComponent")(query) as String)
                     }
                 }
-                val resp = window.fetch(url).await()
-                if (resp.ok) {
-                    model = resp.json().await().unsafeCast<GraphModel>()
-                } else if (resp.status.toInt() == 401) {
-                    ctx.router.navigateTo("/login")
+                val response = window.http.get(url).decodeToString()
+                println("Response: $response")
+                model = response.takeIf { it.isNotBlank() }?.let { json.decodeFromString<GraphModel>(it) } ?: GraphModel(emptyList(), emptyList())
+                if (model.isNotEmpty()) {
+                    println("OK")
                 } else {
-                    error = "Failed to load graph: ${'$'}{resp.status}"
+                    error = "Failed to load graph."
                 }
             } catch (t: Throwable) {
                 error = t.message

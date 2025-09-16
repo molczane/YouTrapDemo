@@ -19,9 +19,10 @@ fun LoginPage() {
             Div({ style { marginTop(1.cssRem) } }) {
                 Button(onClick = {
                     // Try backend login, else mock login by navigating to main
-                    window.fetch("/auth/login").then({ _ ->
+//                    ctx.router.navigateTo("https://youtrapbackend.onrender.com/oauth2/authorization/google")
+                    window.fetch("api/auth/login").then({ _ ->
                         ctx.router.navigateTo("/")
-                    }, { _ -> ctx.router.navigateTo("/") })
+                    }, { _ -> ctx.router.navigateTo("/login") })
                 }) {
                     SpanText("Sign in with Google (Mock)")
                 }

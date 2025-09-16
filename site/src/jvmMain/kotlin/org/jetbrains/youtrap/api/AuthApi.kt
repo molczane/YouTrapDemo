@@ -29,12 +29,15 @@ fun logout(ctx: ApiContext) {
     ctx.res.setBodyText("OK")
 }
 
-@Api(routeOverride = "/api/auth/me")
+@Api(routeOverride = "/auth/me")
 fun me(ctx: ApiContext) {
     val user = currentUser(ctx)
+    println("User: $user")
     if (user == null) {
+        ctx.res.status = 401
         ctx.res.setBodyText("Unauthorized")
     } else {
+        ctx.res.status = 200
         ctx.res.setBodyText(Json.encodeToString(user))
     }
 }

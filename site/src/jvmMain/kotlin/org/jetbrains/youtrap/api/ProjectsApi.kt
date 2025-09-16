@@ -7,7 +7,7 @@ import com.varabyte.kobweb.api.http.setBodyText
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-@Api(routeOverride = "/api/projects")
+@Api(routeOverride = "/projects")
 fun projects(ctx: ApiContext) {
     val user = currentUser(ctx)
     if (user == null) {

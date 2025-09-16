@@ -20,7 +20,7 @@ private val cache = mutableMapOf<GraphCacheKey, CacheEntry>()
 
 private fun ttlMillis(): Long = (System.getenv("CACHE_TTL_SEC")?.toLongOrNull() ?: 90L) * 1000
 
-@Api(routeOverride = "/api/graph")
+@Api(routeOverride = "/graph")
 fun graph(ctx: ApiContext) {
     val user = currentUser(ctx)
     if (user == null) {

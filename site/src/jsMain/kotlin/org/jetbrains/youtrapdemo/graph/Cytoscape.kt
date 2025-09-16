@@ -1,3 +1,5 @@
+@file:Suppress("UnsafeCastFromDynamic")
+
 package org.jetbrains.youtrapdemo.graph
 
 import androidx.compose.runtime.*

@@ -28,7 +28,7 @@ private val DEFAULT_CONFIG = UiConfig(
     )
 )
 
-@Api(routeOverride = "/api/config")
+@Api(routeOverride = "/config")
 fun config(ctx: ApiContext) {
     val json = Json.encodeToString(DEFAULT_CONFIG)
     ctx.res.setBodyText(json)
