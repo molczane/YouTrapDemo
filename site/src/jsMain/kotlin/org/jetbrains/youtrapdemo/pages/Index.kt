@@ -165,6 +165,36 @@ fun MainPage() {
         return GraphModel(nodes, emptyList())
     }
 
+    // Extract a connected subgraph for a given issue ID from a larger graph.
+    // Connectivity is treated as undirected (i.e., we traverse edges regardless of direction).
+    fun subgraphConnectedTo(graph: GraphModel, issueId: String): GraphModel {
+        if (graph.nodes.isEmpty()) return GraphModel(emptyList(), emptyList())
+        val nodeIds = graph.nodes.map { it.id }.toSet()
+        if (issueId !in nodeIds) return GraphModel(emptyList(), emptyList())
+
+        // Build undirected adjacency from existing directed edges
+        val adj = mutableMapOf<String, MutableSet<String>>()
+        graph.edges.forEach { e ->
+            adj.getOrPut(e.fromId) { mutableSetOf() }.add(e.toId)
+            adj.getOrPut(e.toId) { mutableSetOf() }.add(e.fromId)
+        }
+
+        val visited = linkedSetOf<String>()
+        val queue: ArrayDeque<String> = ArrayDeque()
+        queue.add(issueId)
+        visited.add(issueId)
+        while (queue.isNotEmpty()) {
+            val v = queue.removeFirst()
+            adj[v]?.forEach { w ->
+                if (visited.add(w)) queue.add(w)
+            }
+        }
+
+        val nodes = graph.nodes.filter { it.id in visited }
+        val edges = graph.edges.filter { it.fromId in visited && it.toId in visited }
+        return GraphModel(nodes, edges)
+    }
+
     suspend fun buildFullProjectGraph(issues: List<IssueLiteFromServer>): GraphModel {
         // Seed with all project issues as nodes (so even isolated ones are shown)
         val nodesMap = linkedMapOf<String, IssueNode>()
@@ -255,11 +285,23 @@ fun MainPage() {
                 it.idReadable.contains(q, ignoreCase = true) || it.summary.contains(q, ignoreCase = true)
             }
             if (match != null) {
-                // Limit the view strictly to the found issue (single node, no edges) as requested
-                model = graphFromProjectIssues(listOf(match))
+                // Show the connected subgraph for the found issue. Prefer the prebuilt full project graph.
+                val fg = fullProjectGraph
+                if (fg != null) {
+                    val sub = subgraphConnectedTo(fg, match.idReadable)
+                    if (sub.isNotEmpty()) {
+                        model = sub
+                    } else {
+                        // Fallback: fetch the issue-centric graph from backend if our full graph isn't ready/connected
+                        loadIssueGraph(match.idReadable)
+                    }
+                } else {
+                    // If full graph not ready yet, fetch the graph for this issue from backend
+                    loadIssueGraph(match.idReadable)
+                }
             } else {
-                // No match: keep showing project issues
-                model = graphFromProjectIssues(issuesForProject)
+                // No match: keep showing project issues (and relations, if ready)
+                model = fullProjectGraph ?: graphFromProjectIssues(issuesForProject)
             }
         }
     }
