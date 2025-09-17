@@ -58,12 +58,14 @@ fun MainPage() {
 
     var jwtToken by remember { mutableStateOf<String?>(null) }
 
+    var headers by remember { mutableStateOf<MutableMap<String, String>?>(null) }
+
     LaunchedEffect(currentUrl) {
         if(currentUrl.contains("token=")) {
             jwtToken = window.location.search
                 .substringAfter("token=")
             println("jwtToken: $jwtToken")
-            val headers = mapOf("Authorization" to "Bearer $jwtToken")
+            headers = mutableMapOf("Authorization" to "Bearer $jwtToken")
             val response = window.http.tryGet("https://youtrapbackend.onrender.com/api/user/me", headers)?.decodeToString()
             userDto = response?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserDto>(it) } ?: UserDto( "Ernest", "e@g.pl", "")
             userDto?.let { user = UserProfile("1", it.name, it.email, it.picture) }
@@ -74,15 +76,23 @@ fun MainPage() {
     LaunchedEffect(Unit) {
         // Fetch user
         val meResp = window.fetch("/api/auth/me").await()
-        val headers = mapOf("Authorization" to "Bearer $jwtToken")
-        val response = window.http.tryGet("https://youtrapbackend.onrender.com/api/user/me", headers)?.decodeToString()
-        if (meResp.status.toInt() == 401) {
-            ctx.router.navigateTo("/login")
-            return@LaunchedEffect
+        if(headers != null) {
+            val headers = mapOf("Authorization" to "Bearer $jwtToken")
+            val response =
+                window.http.tryGet("https://youtrapbackend.onrender.com/api/user/me", headers)?.decodeToString()
+            userDto = response?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserDto>(it) } ?: UserDto( "Ernest", "e@g.pl", "")
+            userDto?.let { user = UserProfile("1", it.name, it.email, it.picture) }
         }
+        else {
+            ctx.router.navigateTo("/login")
+        }
+//        if (meResp.status.toInt() == 401) {
+//            ctx.router.navigateTo("/login")
+//            return@LaunchedEffect
+//        }
 
-        val userEndpointResponse = window.http.get("/api/auth/me").decodeToString()
-        user = userEndpointResponse.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserProfile>(it) }
+//        val userEndpointResponse = window.http.get("/api/auth/me").decodeToString()
+//        user = userEndpointResponse.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserProfile>(it) }
         println("User: $user")
 
         // Load config and projects
