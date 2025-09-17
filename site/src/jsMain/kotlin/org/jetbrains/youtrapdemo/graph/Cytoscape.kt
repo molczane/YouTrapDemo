@@ -88,7 +88,9 @@ fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
             nodeStyle.style = js("({})")
             nodeStyle.style["background-color"] = bgColorFn
             nodeStyle.style["label"] = "data(label)"
-            nodeStyle.style["font-size"] = 10
+            nodeStyle.style["font-size"] = 9
+            nodeStyle.style["font-family"] = "Inter, Segoe UI, Roboto, system-ui, -apple-system, sans-serif"
+            nodeStyle.style["font-weight"] = 400
 
             val edgeStyle = js("({})")
             edgeStyle.selector = "edge"
@@ -98,8 +100,6 @@ fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
             edgeStyle.style["line-color"] = "data(color)"
             edgeStyle.style["target-arrow-color"] = "data(color)"
             edgeStyle.style["width"] = 2
-            edgeStyle.style["label"] = "data(label)"
-            edgeStyle.style["font-size"] = 8
 
             val layout = js("({})")
             layout.name = "cose"
