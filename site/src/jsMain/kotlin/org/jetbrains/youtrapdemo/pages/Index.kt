@@ -51,7 +51,7 @@ fun MainPage() {
 
     var issuesForProject by remember { mutableStateOf<List<IssueLiteFromServer>>(emptyList()) }
 
-    var uiConfig by remember { mutableStateOf(UiConfig()) }
+    var uiConfig by remember { mutableStateOf(org.jetbrains.youtrapdemo.model.DEFAULT_UI_CONFIG) }
 
     var showOnlyBlockers by remember { mutableStateOf(false) }
     var hideResolved by remember { mutableStateOf(true) }
@@ -106,10 +106,9 @@ fun MainPage() {
 //        user = userEndpointResponse.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserProfile>(it) }
         println("User: $user")
 
-        // Load config and projects
-        val uiConfigEndpointResponse = window.http.get("/api/config").decodeToString()
-        uiConfig = uiConfigEndpointResponse.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UiConfig>(it) } ?: UiConfig()
-        println("Config: $uiConfig")
+        // Initialize UI config locally (no remote fetch)
+        uiConfig = org.jetbrains.youtrapdemo.model.DEFAULT_UI_CONFIG
+        println("Config (local): $uiConfig")
 
         // Load projects from the new backend using the provided JWT
         val fetchedProjects: List<ProjectDto> = if (headers != null) {
@@ -153,14 +152,19 @@ fun MainPage() {
 
     fun graphFromProjectIssues(issues: List<IssueLiteFromServer>): GraphModel {
         val nodes = issues.map {
-            IssueNode(
-                id = it.idReadable,
-                key = it.idReadable,
-                summary = it.summary,
-                state = org.jetbrains.youtrapdemo.model.mapBackendStateToIssueState(it.state),
-                url = it.url,
-                projectId = it.project.name
-            )
+            run {
+                val mapped = org.jetbrains.youtrapdemo.model.mapBackendStateToIssueState(it.state)
+                val raw = it.state?.trim()
+                IssueNode(
+                    id = it.idReadable,
+                    key = it.idReadable,
+                    summary = it.summary,
+                    state = mapped,
+                    url = it.url,
+                    projectId = it.project.name,
+                    stateLabel = if (mapped == IssueState.Unknown) raw?.takeUnless { lbl -> lbl.isBlank() } else null
+                )
+            }
         }
         return GraphModel(nodes, emptyList())
     }
@@ -199,14 +203,19 @@ fun MainPage() {
         // Seed with all project issues as nodes (so even isolated ones are shown)
         val nodesMap = linkedMapOf<String, IssueNode>()
         issues.forEach { it ->
-            nodesMap[it.idReadable] = IssueNode(
-                id = it.idReadable,
-                key = it.idReadable,
-                summary = it.summary,
-                state = org.jetbrains.youtrapdemo.model.mapBackendStateToIssueState(it.state),
-                url = it.url,
-                projectId = it.project.name
-            )
+            nodesMap[it.idReadable] = run {
+                val mapped = org.jetbrains.youtrapdemo.model.mapBackendStateToIssueState(it.state)
+                val raw = it.state?.trim()
+                IssueNode(
+                    id = it.idReadable,
+                    key = it.idReadable,
+                    summary = it.summary,
+                    state = mapped,
+                    url = it.url,
+                    projectId = it.project.name,
+                    stateLabel = if (mapped == IssueState.Unknown) raw?.takeUnless { lbl -> lbl.isBlank() } else null
+                )
+            }
         }
         val edgeSet = LinkedHashSet<String>()
         val edges = mutableListOf<org.jetbrains.youtrapdemo.model.EdgeModel>()
@@ -251,6 +260,24 @@ fun MainPage() {
             println("Issues raw: $raw")
             val issues: List<IssueLiteFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<IssueLiteFromServer>>(it) } ?: emptyList()
             issuesForProject = issues
+            // Update UI config with any new backend-provided states and assign deterministic colors
+            run {
+                val labels = issues.mapNotNull { st ->
+                    val raw = st.state?.trim()
+                    val mapped = org.jetbrains.youtrapdemo.model.mapBackendStateToIssueState(st.state)
+                    if (raw.isNullOrBlank() || mapped != IssueState.Unknown) null else raw
+                }.toSet()
+                if (labels.isNotEmpty()) {
+                    val existing = uiConfig.stateColors
+                    var updated = existing
+                    labels.forEach { lbl ->
+                        if (!updated.containsKey(lbl)) {
+                            updated = updated + (lbl to org.jetbrains.youtrapdemo.model.dynamicColorForState(lbl))
+                        }
+                    }
+                    if (updated !== existing) uiConfig = uiConfig.copy(stateColors = updated)
+                }
+            }
             // Show all issues as nodes immediately
             model = graphFromProjectIssues(issues)
 
@@ -318,7 +345,7 @@ fun MainPage() {
                     userDto = null
                     projects = emptyList()
                     selectedProjectId = null
-                    uiConfig = UiConfig()
+                    uiConfig = org.jetbrains.youtrapdemo.model.DEFAULT_UI_CONFIG
                     showOnlyBlockers = false
                     hideResolved = true
                     query = ""

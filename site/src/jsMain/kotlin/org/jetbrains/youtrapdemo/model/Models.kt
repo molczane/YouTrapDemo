@@ -16,6 +16,9 @@ data class IssueNode(
     val state: IssueState,
     val url: String,
     val projectId: String,
+    // Optional display label for the state, can contain backend-provided state like "Reopened".
+    // If null, UI falls back to enum name.
+    val stateLabel: String? = null,
 )
 
 @Serializable
@@ -53,6 +56,26 @@ data class UiConfig(
     val stateColors: Map<String, String> = emptyMap(),
     val linkTypeColors: Map<String, String> = emptyMap(),
     val flags: Map<String, String> = emptyMap()
+)
+
+// Default UI configuration defined in the app (no remote /api/config needed)
+val DEFAULT_UI_CONFIG = UiConfig(
+    stateColors = mapOf(
+        IssueState.Blocked.name to "#e74c3c",
+        IssueState.Open.name to "#3498db",
+        IssueState.InProgress.name to "#3498db",
+        IssueState.Fixed.name to "#2ecc71",
+        IssueState.Cancelled.name to "#95a5a6",
+        IssueState.Unknown.name to "#9b59b6",
+    ),
+    linkTypeColors = mapOf(
+        "Blocks" to "#e67e22",
+        "DependsOn" to "#e67e22",
+        "Duplicates" to "#16a085",
+        "Relates" to "#8e44ad",
+        "Parent" to "#f1c40f",
+        "Subtask" to "#f1c40f",
+    ),
 )
 
 // ===== New DTOs for external backend APIs =====
@@ -203,4 +226,43 @@ fun mapIssueGraphToGraphModel(items: List<GraphIssueFromServer>): GraphModel {
     }
 
     return GraphModel(nodes = nodesMap.values.toList(), edges = edges)
+}
+
+// Deterministic color for arbitrary state labels (e.g., backend-provided states)
+fun dynamicColorForState(label: String): String {
+    val norm = label.trim().lowercase()
+    var hash = 0
+    for (ch in norm) {
+        hash = (hash * 31 + ch.code) and 0x7fffffff
+    }
+    val hue = (hash % 360)
+    val sat = 65 // percent
+    val light = 55 // percent
+    return hslToHex(hue.toDouble(), sat.toDouble(), light.toDouble())
+}
+
+private fun hslToHex(h: Double, sPercent: Double, lPercent: Double): String {
+    val s = (sPercent / 100.0).coerceIn(0.0, 1.0)
+    val l = (lPercent / 100.0).coerceIn(0.0, 1.0)
+
+    val c = (1 - kotlin.math.abs(2 * l - 1)) * s
+    val hp = (h % 360.0) / 60.0
+    val x = c * (1 - kotlin.math.abs(hp % 2 - 1))
+
+    val (r1, g1, b1) = when {
+        hp < 1 -> Triple(c, x, 0.0)
+        hp < 2 -> Triple(x, c, 0.0)
+        hp < 3 -> Triple(0.0, c, x)
+        hp < 4 -> Triple(0.0, x, c)
+        hp < 5 -> Triple(x, 0.0, c)
+        else -> Triple(c, 0.0, x)
+    }
+
+    val m = l - c / 2
+    val r = ((r1 + m) * 255.0).toInt().coerceIn(0, 255)
+    val g = ((g1 + m) * 255.0).toInt().coerceIn(0, 255)
+    val b = ((b1 + m) * 255.0).toInt().coerceIn(0, 255)
+
+    fun toHex(v: Int) = v.toString(16).padStart(2, '0')
+    return "#${'$'}{toHex(r)}${'$'}{toHex(g)}${'$'}{toHex(b)}"
 }
