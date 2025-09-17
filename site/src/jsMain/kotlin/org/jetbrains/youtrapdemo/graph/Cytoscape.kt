@@ -26,7 +26,11 @@ private fun toCytoscapeElements(nodes: List<IssueNode>, edges: List<EdgeModel>):
     nodes.forEach { n ->
         val data = obj()
         data.id = n.id.toString()
-        data.label = "${n.key} ${n.summary}"
+        // Default label: show only the issue key (number)
+        data.key = n.key
+        data.label = n.key
+        // Keep summary available for hover
+        data.summary = n.summary
         data.url = n.url
         data.state = n.stateLabel ?: n.state.name // prefer backend-provided label if present
 
@@ -88,9 +92,14 @@ fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
             nodeStyle.style = js("({})")
             nodeStyle.style["background-color"] = bgColorFn
             nodeStyle.style["label"] = "data(label)"
-            nodeStyle.style["font-size"] = 9
+            nodeStyle.style["font-size"] = 11
             nodeStyle.style["font-family"] = "Inter, Segoe UI, Roboto, system-ui, -apple-system, sans-serif"
-            nodeStyle.style["font-weight"] = 400
+            nodeStyle.style["font-weight"] = 600
+            nodeStyle.style["text-valign"] = "center"
+            nodeStyle.style["text-halign"] = "center"
+            nodeStyle.style["text-wrap"] = "wrap"
+            nodeStyle.style["text-max-width"] = "160px"
+            nodeStyle.style["cursor"] = "pointer"
 
             val edgeStyle = js("({})")
             edgeStyle.selector = "edge"
@@ -113,6 +122,21 @@ fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
             options.layout = layout
 
             val cy = cytoscape(options)
+
+            // On hover: show issue summary instead of key
+            cy.on("mouseover", "node") { evt: dynamic ->
+                val t = evt.target
+                val summary = t.data("summary") as String? ?: ""
+                if (summary.isNotBlank()) t.data("label", summary)
+            }
+            // On leave: restore key as the label
+            cy.on("mouseout", "node") { evt: dynamic ->
+                val t = evt.target
+                val key = t.data("key") as String? ?: t.id() as String
+                t.data("label", key)
+            }
+
+            // Click opens YouTrack issue URL
             cy.on("tap", "node") { evt: dynamic ->
                 val url = evt.target.data("url") as String
                 window.open(url, "_blank")
