@@ -15,17 +15,30 @@ import org.jetbrains.youtrapdemo.model.UiConfig
 
 @Composable
 fun ProjectSidebar(projects: List<ProjectDto>, selectedId: String?, uiConfig: UiConfig, onSelect: (String) -> Unit) {
-    Div({ style { width(280.px); property("border-left", "1px solid lightgray"); padding(0.5.cssRem); height(100.percent); overflowY("auto") } }) {
-        SpanText("Projects")
+    Div({ style {
+        width(280.px)
+        backgroundColor(rgb(246, 247, 249))
+        property("border-left", "1px solid #E4E7EB")
+        padding(0.75.cssRem)
+        height(100.percent)
+        overflowY("auto")
+        color(Color("#2F3A4A"))
+    } }) {
+        Div({ style { fontWeight(600); color(Color("#2F3A4A")) } }) { SpanText("Projects") }
         Div({ style { display(DisplayStyle.Flex); flexDirection(FlexDirection.Column); gap(0.25.cssRem); marginTop(0.5.cssRem) } }) {
             projects.forEach { p ->
                 Button(attrs = {
                     onClick { onSelect(p.id) }
                     style {
                         textAlign("left")
-                        backgroundColor(if (selectedId == p.id) rgb(230, 240, 255) else Color.transparent)
-                        padding(0.25.cssRem)
-                        borderRadius(4.px)
+                        backgroundColor(if (selectedId == p.id) Color("#E8F0FE") else Color.transparent)
+                        padding(0.5.cssRem)
+                        borderRadius(8.px)
+                        property("transition", "background-color .15s ease, box-shadow .15s ease")
+                        property("border", if (selectedId == p.id) "1px solid #C6DAFE" else "1px solid transparent")
+                        property("box-shadow", if (selectedId == p.id) "0 1px 2px rgba(0,0,0,.06)" else "none")
+                        property("cursor", "pointer")
+                        color(if (selectedId == p.id) Color("#1A73E8") else Color("#2F3A4A"))
                     }
                 }) { SpanText("${p.key} — ${p.name}") }
             }
@@ -33,8 +46,8 @@ fun ProjectSidebar(projects: List<ProjectDto>, selectedId: String?, uiConfig: Ui
 
         // Legend section for color explanations
         if (uiConfig.stateColors.isNotEmpty() || uiConfig.linkTypeColors.isNotEmpty()) {
-            Div({ style { marginTop(1.cssRem); property("border-top", "1px solid #eee"); paddingTop(0.75.cssRem) } }) {
-                SpanText("Legend")
+            Div({ style { marginTop(1.cssRem); property("border-top", "1px solid #EDEFF2"); paddingTop(0.75.cssRem) } }) {
+                Div({ style { fontWeight(600); color(Color("#2F3A4A")) } }) { SpanText("Legend") }
 
                 if (uiConfig.stateColors.isNotEmpty()) {
                     Div({ style { marginTop(0.5.cssRem) } }) {
@@ -66,10 +79,20 @@ private fun LegendItem(color: String, label: String) {
 }
 
 @Composable
-fun FiltersBar(showOnlyBlockers: Boolean, onToggleBlockers: (Boolean) -> Unit,
-               hideResolved: Boolean, onToggleResolved: (Boolean) -> Unit,
-               query: String, onQueryChange: (String) -> Unit) {
-    Div({ style { display(DisplayStyle.Flex); gap(0.75.cssRem); alignItems(AlignItems.Center); padding(0.5.cssRem); property("border-bottom", "1px solid lightgray") } }) {
+fun FiltersBar(
+    showOnlyBlockers: Boolean, onToggleBlockers: (Boolean) -> Unit,
+    hideResolved: Boolean, onToggleResolved: (Boolean) -> Unit,
+    query: String, onQueryChange: (String) -> Unit
+) {
+    Div({ style {
+        display(DisplayStyle.Flex)
+        gap(1.cssRem)
+        alignItems(AlignItems.Center)
+        padding(0.75.cssRem)
+        backgroundColor(Color("#F8F9FB"))
+        property("border-bottom", "1px solid #EDEFF2")
+        color(Color("#2F3A4A"))
+    } }) {
         Label {
             Input(type = InputType.Checkbox) {
                 checked(showOnlyBlockers)
@@ -84,11 +107,18 @@ fun FiltersBar(showOnlyBlockers: Boolean, onToggleBlockers: (Boolean) -> Unit,
             }
             SpanText(" Hide resolved")
         }
+        Div({ style { flexGrow(1) } }) {}
         Input(type = InputType.Text) {
             attr("placeholder", "Search by ID or summary…")
             value(query)
             onInput { e -> onQueryChange(e.value ?: "") }
-            style { minWidth(280.px); padding(0.25.cssRem) }
+            style {
+                minWidth(320.px)
+                padding(0.5.cssRem)
+                borderRadius(999.px) // pill
+                property("border", "1px solid #D6DAE1")
+                property("box-shadow", "0 1px 2px rgba(0,0,0,.04) inset")
+            }
         }
     }
 }

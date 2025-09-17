@@ -135,11 +135,11 @@ fun MainPage() {
         }
     }
 
-    Div({ style { width(100.vw); height(100.vh); display(DisplayStyle.Flex); flexDirection(FlexDirection.Column) } }) {
+    Div({ style { width(100.vw); height(100.vh); display(DisplayStyle.Flex); flexDirection(FlexDirection.Column); backgroundColor(Color("#FAFBFD")) } }) {
         HeaderBar(user?.name, user?.avatarUrl)
         FiltersBar(showOnlyBlockers, { showOnlyBlockers = it }, hideResolved, { hideResolved = it }, query) { q -> query = q }
         Div({ style { flexGrow(1); display(DisplayStyle.Flex); minHeight(0.px) } }) {
-            Div({ style { flexGrow(1); minWidth(0.px); position(Position.Relative) } }) {
+            Div({ style { flexGrow(1); minWidth(0.px); position(Position.Relative); backgroundColor(Color.white) } }) {
                 if (loading) {
                     Div({ style { padding(1.cssRem) } }) { SpanText("Loading graph…") }
                 } else if (error != null) {
