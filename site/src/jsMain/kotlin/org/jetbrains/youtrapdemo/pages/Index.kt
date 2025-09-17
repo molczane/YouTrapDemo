@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.await
 import org.jetbrains.compose.web.css.*
 import org.jetbrains.compose.web.dom.Div
+import org.jetbrains.compose.web.dom.Img
 import org.jetbrains.youtrapdemo.components.FiltersBar
 import org.jetbrains.youtrapdemo.components.HeaderBar
 import org.jetbrains.youtrapdemo.components.ProjectSidebar
@@ -65,6 +66,33 @@ fun MainPage() {
 
     var searchJob by remember { mutableStateOf<Job?>(null) }
     var buildGraphJob by remember { mutableStateOf<Job?>(null) }
+
+    // Kodee mascots loader support
+    val kodeeAssets = remember {
+        listOf(
+            "/Kodee_Assets_Digital_Kodee-waving.svg",
+            "/Kodee_Assets_Digital_Kodee-sitting.svg",
+            "/Kodee_Assets_Digital_Kodee-jumping.svg",
+            "/Kodee_Assets_Digital_Kodee-sharing.svg",
+            "/Kodee_Assets_Digital_Kodee-winter.svg",
+            "/Kodee_Assets_Digital_Kodee-regular-156px-more.svg",
+            "/Kodee_Assets_Digital_Kodee-petite-56px-24px.svg",
+            "/Kodee_Assets_Digital_Kodee-small-156px-56px.svg",
+            "/Kodee_Assets_Digital_Kodee-naughty.svg",
+            "/Kodee_Assets_Digital_Kodee-greeting.svg",
+            "/Kodee_Assets_Digital_Kodee-in-love.svg",
+            "/Kodee_Assets_Digital_Kodee-jumping copy.svg"
+        )
+    }
+    var kodeeIndex by remember { mutableStateOf(0) }
+
+    // Rotate Kodee while any graph work is in progress
+    LaunchedEffect(loading, buildGraphJob) {
+        while (loading || (buildGraphJob?.isActive == true)) {
+            kodeeIndex = (kodeeIndex + 1) % kotlin.math.max(1, kodeeAssets.size)
+            delay(300)
+        }
+    }
 
     val currentUrl by remember { mutableStateOf(window.location.href) }
 
@@ -411,7 +439,12 @@ fun MainPage() {
                 } else if (model.nodes.isEmpty()) {
                     // No nodes yet. If busy, show a loading notice; otherwise no data.
                     if (isGraphBusy) {
-                        Div({ style { padding(1.cssRem) } }) { SpanText("Loading graph…", Modifier.color(Color.black)) }
+                        Div({ style { padding(1.cssRem); display(DisplayStyle.Flex); alignItems(AlignItems.Center); gap(0.5.cssRem) } }) {
+                            Img(src = kodeeAssets[kodeeIndex], alt = "Loading") {
+                                style { width(48.px); height(48.px) }
+                            }
+                            SpanText("Loading graph…", Modifier.color(Color.black))
+                        }
                     } else {
                         Div({ style { padding(1.cssRem) } }) { SpanText("No data", Modifier.color(Color.black)) }
                     }
@@ -433,7 +466,12 @@ fun MainPage() {
                             }
                             attr("role", "status")
                             attr("aria-live", "polite")
-                        }) { SpanText("Loading graph…", Modifier.color(Color.black)) }
+                        }) {
+                            Div({ style { display(DisplayStyle.Flex); alignItems(AlignItems.Center); gap(0.5.cssRem) } }) {
+                                Img(src = kodeeAssets[kodeeIndex], alt = "Loading") { style { width(24.px); height(24.px) } }
+                                SpanText("Loading graph…", Modifier.color(Color.black))
+                            }
+                        }
                     }
                 }
             }

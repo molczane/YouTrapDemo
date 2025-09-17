@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 32" role="img" aria-label="YouTrap Logo">
+  <defs>
+    <linearGradient id="ytGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2B2D42"/>
+      <stop offset="100%" stop-color="#1F2330"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="128" height="32" rx="6" fill="url(#ytGrad)"/>
+  <g transform="translate(8,6)">
+    <rect x="0" y="0" width="20" height="20" rx="4" fill="#3C83EF"/>
+    <circle cx="10" cy="10" r="5.5" fill="#ffffff"/>
+    <circle cx="10" cy="10" r="3.5" fill="#3C83EF"/>
+  </g>
+  <g transform="translate(36,8)" fill="#FFFFFF">
+    <path d="M6.4 14.8c-3.8 0-6.4-2.7-6.4-6.4S2.6 2 6.4 2s6.4 2.7 6.4 6.4c0 .5 0 1-.1 1.4H9.8c.1-.4.2-.9.2-1.4 0-2.2-1.6-3.8-3.6-3.8S2.9 6.2 2.9 8.4s1.6 3.8 3.6 3.8c1 0 1.8-.3 2.4-.9l1.9 1.9c-1.1 1-2.6 1.6-4.4 1.6z"/>
+    <path d="M19.7 14.6h-2.9V2.2h2.9v12.4zm9.7.2c-3.6 0-6.1-2.6-6.1-6.4S25.8 2 29.4 2s6.1 2.6 6.1 6.4-2.5 6.4-6.1 6.4zm0-2.6c1.9 0 3.2-1.6 3.2-3.8S31.3 4.6 29.4 4.6 26.2 6.2 26.2 8.4s1.3 3.8 3.2 3.8z"/>
+    <path d="M42.2 14.6V2.2H45l5.5 7.5h.1V2.2h2.8v12.4h-2.6l-5.8-7.9h-.1v7.9h-2.7z"/>
+  </g>
+</svg>
