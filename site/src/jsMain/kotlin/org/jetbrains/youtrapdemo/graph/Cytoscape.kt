@@ -27,7 +27,7 @@ private fun toCytoscapeElements(nodes: List<IssueNode>, edges: List<EdgeModel>):
         val data = obj()
         data.id = n.id.toString()
         data.label = "${n.key} ${n.summary}"
-        data.url = n.url?.toString() ?: ""
+        data.url = n.url
         data.state = n.state.name // enum name, becomes string
 
         val el = obj()

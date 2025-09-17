@@ -133,7 +133,7 @@ fun MainPage() {
                 val url = "https://youtrapbackend.onrender.com/api/youtrack/issues/${issueId}/graph"
                 val raw = window.http.tryGet(url, headers!!)?.decodeToString()
                 println("Graph raw: ${raw}")
-                val items: List<GraphIssueFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString(it) } ?: emptyList()
+                val items: List<GraphIssueFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<GraphIssueFromServer>>(it) } ?: emptyList()
                 val gm = mapIssueGraphToGraphModel(items)
                 model = gm
                 if (!gm.isNotEmpty()) {
@@ -156,7 +156,7 @@ fun MainPage() {
             val url = "https://youtrapbackend.onrender.com/api/youtrack/projects/${key}/issues"
             val raw = window.http.tryGet(url, headers!!)?.decodeToString()
             println("Issues raw: ${raw}")
-            val issues: List<IssueLiteFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString(it) } ?: emptyList()
+            val issues: List<IssueLiteFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<IssueLiteFromServer>>(it) } ?: emptyList()
             issuesForProject = issues
             val firstId = issues.firstOrNull()?.idReadable
             if (firstId != null) {

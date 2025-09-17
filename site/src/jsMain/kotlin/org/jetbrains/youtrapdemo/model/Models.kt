@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 enum class IssueState { Blocked, Open, InProgress, Fixed, Cancelled, Unknown }
 
 @Serializable
-enum class LinkType { Blocks, DependsOn, Duplicates, Relates, Subtask, Parent }
+enum class LinkType { Blocks, DependsOn, Duplicates, Relates, Subtask, Parent, Unknown }
 
 @Serializable
 data class IssueNode(
@@ -90,45 +90,92 @@ data class GraphIssueFromServer(
     val created: Long,
     val updated: Long,
     val url: String,
-    val links: List<LinkEntry> = emptyList()
+    val links: List<LinkEntry>? = null
 )
 
 // Mapping from backend issue-centric graph to our GraphModel
 fun mapIssueGraphToGraphModel(items: List<GraphIssueFromServer>): GraphModel {
-    val nodes = items.map { issue ->
-        IssueNode(
-            id = issue.idReadable,
-            key = issue.idReadable,
-            summary = issue.summary,
-            state = IssueState.Unknown,
-            url = issue.url,
-            projectId = issue.project.name
-        )
+    // Build a mutable map of nodes so we can add placeholders for linked issues
+    val nodesMap = linkedMapOf<String, IssueNode>()
+
+    items.forEach { issue ->
+        if (!nodesMap.containsKey(issue.idReadable)) {
+            nodesMap[issue.idReadable] = IssueNode(
+                id = issue.idReadable,
+                key = issue.idReadable,
+                summary = issue.summary,
+                state = IssueState.Unknown,
+                url = issue.url,
+                projectId = issue.project.name
+            )
+        }
     }
-    val nodeIds = nodes.map { it.id }.toSet()
+
+    fun mapLinkType(name: String): LinkType = when {
+        name.equals("Depend", true) -> LinkType.DependsOn
+        name.equals("Duplicate", true) -> LinkType.Duplicates
+        name.equals("Relates", true) -> LinkType.Relates
+        name.equals("Subtask", true) -> LinkType.Subtask
+        name.equals("Blocker", true) -> LinkType.Blocks
+        else -> LinkType.Unknown
+    }
+
+    fun colorFor(type: LinkType): String = when (type) {
+        LinkType.DependsOn -> "#e67e22"
+        LinkType.Relates -> "#8e44ad"
+        LinkType.Blocks -> "#e74c3c"
+        LinkType.Duplicates -> "#2980b9"
+        LinkType.Subtask -> "#16a085"
+        LinkType.Parent -> "#34495e"
+        LinkType.Unknown -> "#95a5a6" // neutral gray for unknown
+    }
+
     val edges = buildList {
         items.forEach { src ->
-            src.links.forEach { link ->
+            val srcBaseUrl = src.url.substringBeforeLast("/") // e.g. https://youtrack.jetbrains.com/issue
+            (src.links ?: emptyList()).forEach { link ->
                 val typeName = link.linkType.name
-                val linkType = if (typeName.equals("Depend", true)) LinkType.DependsOn else LinkType.Relates
-                val color = when (linkType) {
-                    LinkType.DependsOn -> "#e67e22"
-                    LinkType.Relates -> "#8e44ad"
-                    LinkType.Blocks -> "#e74c3c"
-                    LinkType.Duplicates -> "#2980b9"
-                    LinkType.Subtask -> "#16a085"
-                    LinkType.Parent -> "#34495e"
-                }
-                val outward = link.direction.equals("OUTWARD", true)
+                val linkType = mapLinkType(typeName)
+                val color = colorFor(linkType)
+                val outward = link.direction.equals("OUTWARD", true) || link.direction.equals("BOTH", true)
+
                 link.issues.forEach { ref ->
                     val otherId = ref.idReadable
-                    if (otherId in nodeIds) {
-                        val from = if (outward) src.idReadable else otherId
-                        val to = if (outward) otherId else src.idReadable
+                    // Add placeholder node if it's missing
+                    if (!nodesMap.containsKey(otherId)) {
+                        val url = "$srcBaseUrl/$otherId"
+                        // Try to keep project the same as source (IDs in YouTrack often share the same project prefix)
+                        val projectId = src.project.name
+                        nodesMap[otherId] = IssueNode(
+                            id = otherId,
+                            key = otherId,
+                            summary = "",
+                            state = IssueState.Unknown,
+                            url = url,
+                            projectId = projectId
+                        )
+                    }
+
+                    // Create edge even if it was a placeholder node
+                    val from = if (outward) src.idReadable else otherId
+                    val to = if (outward) otherId else src.idReadable
+                    add(
+                        EdgeModel(
+                            fromId = from,
+                            toId = to,
+                            type = linkType,
+                            label = typeName,
+                            color = color,
+                            directed = true
+                        )
+                    )
+
+                    // If direction is BOTH, also add the reverse edge for undirected-like relations
+                    if (link.direction.equals("BOTH", true)) {
                         add(
                             EdgeModel(
-                                fromId = from,
-                                toId = to,
+                                fromId = otherId,
+                                toId = src.idReadable,
                                 type = linkType,
                                 label = typeName,
                                 color = color,
@@ -140,5 +187,6 @@ fun mapIssueGraphToGraphModel(items: List<GraphIssueFromServer>): GraphModel {
             }
         }
     }
-    return GraphModel(nodes = nodes, edges = edges)
+
+    return GraphModel(nodes = nodesMap.values.toList(), edges = edges)
 }
