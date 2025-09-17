@@ -24,6 +24,7 @@ import org.jetbrains.youtrapdemo.model.UserProfile
 import kotlinx.serialization.json.Json
 import org.jetbrains.youtrapdemo.model.UserDto
 import org.jetbrains.youtrapdemo.model.isNotEmpty
+import org.jetbrains.youtrapdemo.model.ProjectDtoFromServer
 
 
 val json = Json {
@@ -100,8 +101,13 @@ fun MainPage() {
         uiConfig = uiConfigEndpointResponse.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UiConfig>(it) } ?: UiConfig()
         println("Config: $uiConfig")
 
-        val projectsEndpointResponse = window.http.get("/api/projects").decodeToString()
-        projects = projectsEndpointResponse.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<ProjectDto>>(it) } ?: emptyList()
+        // Load projects from the new backend using the provided JWT
+        val fetchedProjects: List<ProjectDto> = if (headers != null) {
+            val raw = window.http.tryGet("https://youtrapbackend.onrender.com/api/youtrack/projects", headers!!)?.decodeToString()
+            val fromServer = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<ProjectDtoFromServer>>(it) } ?: emptyList()
+            fromServer.map { ProjectDto(id = it.id, key = it.shortName, name = it.name) }
+        } else emptyList()
+        projects = fetchedProjects
         println("Projects: $projects")
 
         selectedProjectId = projects.firstOrNull()?.id
