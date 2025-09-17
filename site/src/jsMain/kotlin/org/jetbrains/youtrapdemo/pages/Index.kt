@@ -25,6 +25,9 @@ import kotlinx.serialization.json.Json
 import org.jetbrains.youtrapdemo.model.UserDto
 import org.jetbrains.youtrapdemo.model.isNotEmpty
 import org.jetbrains.youtrapdemo.model.ProjectDtoFromServer
+import org.jetbrains.youtrapdemo.model.IssueLiteFromServer
+import org.jetbrains.youtrapdemo.model.GraphIssueFromServer
+import org.jetbrains.youtrapdemo.model.mapIssueGraphToGraphModel
 
 
 val json = Json {
@@ -42,6 +45,9 @@ fun MainPage() {
     var userDto by remember { mutableStateOf<UserDto?>(null) }
     var projects by remember { mutableStateOf<List<ProjectDto>>(emptyList()) }
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
+    var selectedProjectKey by remember { mutableStateOf<String?>(null) }
+
+    var issuesForProject by remember { mutableStateOf<List<IssueLiteFromServer>>(emptyList()) }
 
     var uiConfig by remember { mutableStateOf(UiConfig()) }
 
@@ -111,34 +117,27 @@ fun MainPage() {
         println("Projects: $projects")
 
         selectedProjectId = projects.firstOrNull()?.id
-        println("Selected project: $selectedProjectId")
+        selectedProjectKey = projects.firstOrNull()?.key
+        println("Selected project: $selectedProjectId / key=$selectedProjectKey")
     }
 
-    fun reloadGraph() {
-        val pid = selectedProjectId ?: return
+    fun loadIssueGraph(issueId: String) {
+        if (headers == null) {
+            error = "Not authenticated"
+            return
+        }
         loading = true
         error = null
         scope.launch {
             try {
-                val url = buildString {
-                    append("/api/graph?projectIds=")
-                    append(pid)
-                    append("&showOnlyBlockers=")
-                    append(showOnlyBlockers)
-                    append("&hideResolved=")
-                    append(hideResolved)
-                    if (query.isNotBlank()) {
-                        append("&search=")
-                        append(js("encodeURIComponent")(query) as String)
-                    }
-                }
-                val response = window.http.get(url).decodeToString()
-                println("Response: $response")
-                model = response.takeIf { it.isNotBlank() }?.let { json.decodeFromString<GraphModel>(it) } ?: GraphModel(emptyList(), emptyList())
-                if (model.isNotEmpty()) {
-                    println("OK")
-                } else {
-                    error = "Failed to load graph."
+                val url = "https://youtrapbackend.onrender.com/api/youtrack/issues/${issueId}/graph"
+                val raw = window.http.tryGet(url, headers!!)?.decodeToString()
+                println("Graph raw: ${raw}")
+                val items: List<GraphIssueFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString(it) } ?: emptyList()
+                val gm = mapIssueGraphToGraphModel(items)
+                model = gm
+                if (!gm.isNotEmpty()) {
+                    error = "No graph data for ${issueId}"
                 }
             } catch (t: Throwable) {
                 error = t.message
@@ -148,12 +147,40 @@ fun MainPage() {
         }
     }
 
-    LaunchedEffect(selectedProjectId, showOnlyBlockers, hideResolved) { reloadGraph() }
-    LaunchedEffect(query) {
+    LaunchedEffect(selectedProjectKey) {
+        if (headers == null) return@LaunchedEffect
+        val key = selectedProjectKey ?: return@LaunchedEffect
+        try {
+            loading = true
+            error = null
+            val url = "https://youtrapbackend.onrender.com/api/youtrack/projects/${key}/issues"
+            val raw = window.http.tryGet(url, headers!!)?.decodeToString()
+            println("Issues raw: ${raw}")
+            val issues: List<IssueLiteFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString(it) } ?: emptyList()
+            issuesForProject = issues
+            val firstId = issues.firstOrNull()?.idReadable
+            if (firstId != null) {
+                loadIssueGraph(firstId)
+            } else {
+                model = GraphModel(emptyList(), emptyList())
+            }
+        } catch (t: Throwable) {
+            error = t.message
+        } finally {
+            loading = false
+        }
+    }
+
+    LaunchedEffect(query, issuesForProject) {
         searchJob?.cancel()
         searchJob = scope.launch {
             delay(300)
-            reloadGraph()
+            val q = query.trim()
+            if (q.isBlank()) return@launch
+            val match = issuesForProject.firstOrNull { it.idReadable.contains(q, ignoreCase = true) }
+            if (match != null) {
+                loadIssueGraph(match.idReadable)
+            }
         }
     }
 
@@ -198,7 +225,10 @@ fun MainPage() {
                     GraphCanvas(model, uiConfig.stateColors)
                 }
             }
-            ProjectSidebar(projects, selectedProjectId, uiConfig) { id -> selectedProjectId = id }
+            ProjectSidebar(projects, selectedProjectId, uiConfig) { id ->
+                selectedProjectId = id
+                selectedProjectKey = projects.firstOrNull { it.id == id }?.key
+            }
         }
     }
 }
