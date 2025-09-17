@@ -90,15 +90,20 @@ fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
             val nodeStyle = js("({})")
             nodeStyle.selector = "node"
             nodeStyle.style = js("({})")
+            nodeStyle.style["shape"] = "round-rectangle"
             nodeStyle.style["background-color"] = bgColorFn
             nodeStyle.style["label"] = "data(label)"
-            nodeStyle.style["font-size"] = 11
+            // Make nodes wider and less tall (more rectangular than square)
+            nodeStyle.style["width"] = 50
+            nodeStyle.style["height"] = 15
+            nodeStyle.style["font-size"] = 6
             nodeStyle.style["font-family"] = "Inter, Segoe UI, Roboto, system-ui, -apple-system, sans-serif"
             nodeStyle.style["font-weight"] = 600
             nodeStyle.style["text-valign"] = "center"
             nodeStyle.style["text-halign"] = "center"
             nodeStyle.style["text-wrap"] = "wrap"
-            nodeStyle.style["text-max-width"] = "160px"
+            nodeStyle.style["text-max-width"] = "50px"
+            nodeStyle.style["padding"] = "4px"
             nodeStyle.style["cursor"] = "pointer"
 
             val edgeStyle = js("({})")
@@ -108,7 +113,7 @@ fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
             edgeStyle.style["target-arrow-shape"] = "triangle"
             edgeStyle.style["line-color"] = "data(color)"
             edgeStyle.style["target-arrow-color"] = "data(color)"
-            edgeStyle.style["width"] = 2
+            edgeStyle.style["width"] = 1
 
             val layout = js("({})")
             layout.name = "cose"

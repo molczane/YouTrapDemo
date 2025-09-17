@@ -1,6 +1,6 @@
 package org.jetbrains.youtrapdemo.components
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import com.varabyte.kobweb.silk.components.text.SpanText
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.css.*
@@ -15,6 +15,17 @@ import org.jetbrains.youtrapdemo.model.UiConfig
 
 @Composable
 fun ProjectSidebar(projects: List<ProjectDto>, selectedId: String?, uiConfig: UiConfig, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+
+    val selected = projects.firstOrNull { it.id == selectedId }
+    val displayText = selected?.let { "${it.key} — ${it.name}" } ?: "Select project…"
+
+    val q = query.trim()
+    val filtered: List<ProjectDto> = if (q.isBlank()) projects else projects.filter { p ->
+        p.key.contains(q, ignoreCase = true) || p.name.contains(q, ignoreCase = true)
+    }
+
     Div({ style {
         width(280.px)
         backgroundColor(rgb(246, 247, 249))
@@ -24,28 +35,77 @@ fun ProjectSidebar(projects: List<ProjectDto>, selectedId: String?, uiConfig: Ui
         overflowY("auto")
         color(Color("#2F3A4A"))
     } }) {
-        Div({ style { fontWeight(600); color(Color("#2F3A4A")) } }) { SpanText("Projects") }
-        Div({ style { display(DisplayStyle.Flex); flexDirection(FlexDirection.Column); gap(0.25.cssRem); marginTop(0.5.cssRem) } }) {
-            projects.forEach { p ->
-                Button(attrs = {
-                    onClick { onSelect(p.id) }
-                    style {
-                        textAlign("left")
-                        backgroundColor(if (selectedId == p.id) Color("#E8F0FE") else Color.transparent)
-                        padding(0.5.cssRem)
-                        borderRadius(8.px)
-                        property("transition", "background-color .15s ease, box-shadow .15s ease")
-                        property("border", if (selectedId == p.id) "1px solid #C6DAFE" else "1px solid transparent")
-                        property("box-shadow", if (selectedId == p.id) "0 1px 2px rgba(0,0,0,.06)" else "none")
-                        property("cursor", "pointer")
-                        color(if (selectedId == p.id) Color("#1A73E8") else Color("#2F3A4A"))
+        // Project selector (dropdown with search)
+        Div({ style { fontWeight(600); color(Color("#2F3A4A")) } }) { SpanText("Project") }
+        Div({ style { position(Position.Relative); marginTop(0.5.cssRem) } }) {
+            // Display / trigger
+            Div({
+                style {
+                    padding(0.5.cssRem)
+                    backgroundColor(Color.white)
+                    property("border", "1px solid #D6DAE1")
+                    borderRadius(8.px)
+                    display(DisplayStyle.Flex)
+                    justifyContent(JustifyContent.SpaceBetween)
+                    alignItems(AlignItems.Center)
+                    property("cursor", "pointer")
+                    property("box-shadow", "0 1px 2px rgba(0,0,0,.04)")
+                }
+                onClick { open = !open }
+            }) {
+                SpanText(displayText)
+                Span({ style { marginLeft(0.5.cssRem); color(Color.gray) } }) { SpanText(if (open) "▲" else "▼") }
+            }
+
+            // Search field visible when open
+            if (open) {
+                Div({ style { marginTop(0.5.cssRem) } }) {
+                    Input(type = org.jetbrains.compose.web.attributes.InputType.Text) {
+                        attr("placeholder", "Search project…")
+                        value(query)
+                        onInput { e -> query = e.value ?: "" }
+                        style {
+                            width(100.percent)
+                            padding(0.5.cssRem)
+                            borderRadius(8.px)
+                            property("border", "1px solid #D6DAE1")
+                            backgroundColor(Color.white)
+                        }
                     }
-                }) {
-                    Span({ style {
-                        fontSize(0.95.cssRem)
-                        fontWeight(500)
-                        property("font-family", "Inter, Segoe UI, Roboto, system-ui, -apple-system, sans-serif")
-                    } }) { SpanText("${p.key} — ${p.name}") }
+                }
+                // Dropdown list
+                Div({ style {
+                    position(Position.Absolute)
+                    left(0.px)
+                    right(0.px)
+                    backgroundColor(Color.white)
+                    property("border", "1px solid #E4E7EB")
+                    borderRadius(8.px)
+                    property("box-shadow", "0 8px 24px rgba(0,0,0,.10)")
+                    marginTop(0.5.cssRem)
+                    maxHeight(260.px)
+                    overflowY("auto")
+                    property("z-index", "5")
+                } }) {
+                    if (filtered.isEmpty()) {
+                        Div({ style { padding(0.5.cssRem); color(Color.gray) } }) { SpanText("No results") }
+                    } else {
+                        filtered.forEach { p ->
+                            Div({
+                                style {
+                                    padding(0.5.cssRem)
+                                    property("cursor", "pointer")
+                                    backgroundColor(if (p.id == selectedId) Color("#F5F9FF") else Color.white)
+                                }
+                                onClick {
+                                    onSelect(p.id)
+                                    open = false
+                                    // Keep query empty to show selected via displayText next time
+                                    query = ""
+                                }
+                            }) { SpanText("${p.key} — ${p.name}") }
+                        }
+                    }
                 }
             }
         }

@@ -121,9 +121,29 @@ fun MainPage() {
         projects = fetchedProjects
         println("Projects: $projects")
 
-        selectedProjectId = projects.firstOrNull()?.id
-        selectedProjectKey = projects.firstOrNull()?.key
+        val beDefault = projects.firstOrNull { it.key.equals("BE", ignoreCase = true) }
+        selectedProjectId = beDefault?.id ?: projects.firstOrNull()?.id
+        selectedProjectKey = beDefault?.key ?: projects.firstOrNull()?.key
         println("Selected project: $selectedProjectId / key=$selectedProjectKey")
+    }
+
+    // Merge unknown state labels from provided nodes into uiConfig with deterministic colors.
+    fun updateUiStatesFromGraphNodes(nodes: Collection<IssueNode>) {
+        val labels = nodes.mapNotNull { n ->
+            val raw = n.stateLabel?.trim()
+            if (raw.isNullOrBlank()) null else raw
+        }.toSet()
+        if (labels.isEmpty()) return
+        val existing = uiConfig.stateColors
+        var updated = existing
+        labels.forEach { lbl ->
+            if (!updated.containsKey(lbl)) {
+                updated = updated + (lbl to org.jetbrains.youtrapdemo.model.dynamicColorForState(lbl))
+            }
+        }
+        if (updated !== existing) {
+            uiConfig = uiConfig.copy(stateColors = updated)
+        }
     }
 
     fun loadIssueGraph(issueId: String) {
@@ -141,6 +161,8 @@ fun MainPage() {
                 println("Graph raw: ${raw}")
                 val items: List<GraphIssueFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<GraphIssueFromServer>>(it) } ?: emptyList()
                 val gm = mapIssueGraphToGraphModel(items)
+                // Update UI state colors with any unknown labels from this graph (may include cross-project issues)
+                updateUiStatesFromGraphNodes(gm.nodes)
                 model = gm
                 if (!gm.isNotEmpty()) {
                     error = "No graph data for ${issueId}"
@@ -258,6 +280,8 @@ fun MainPage() {
             // cancel any previous build job and reset full graph
             buildGraphJob?.cancel()
             fullProjectGraph = null
+            // Reset states to defaults when switching projects so legend doesn't contain unused states
+            uiConfig = uiConfig.copy(stateColors = org.jetbrains.youtrapdemo.model.DEFAULT_UI_CONFIG.stateColors)
 
             val url = "https://youtrapbackend.onrender.com/api/youtrack/projects/${key}/issues"
 //            val url = "https://73b75f9736dd.ngrok-free.app/api/youtrack/projects/${key}/issues"
@@ -289,6 +313,8 @@ fun MainPage() {
             // Build a full project graph with relations in the background
             buildGraphJob = scope.launch {
                 val combined = buildFullProjectGraph(issues)
+                // Merge any unknown states that appear in combined graph nodes (may include cross-project issues)
+                updateUiStatesFromGraphNodes(combined.nodes)
                 fullProjectGraph = combined
                 if (query.trim().isBlank() && selectedProjectKey == key) {
                     model = combined
@@ -308,7 +334,10 @@ fun MainPage() {
             val q = query.trim()
             if (q.isBlank()) {
                 // With no query, draw all project issues and all relations between them
-                model = fullProjectGraph ?: graphFromProjectIssues(issuesForProject)
+                val g = fullProjectGraph ?: graphFromProjectIssues(issuesForProject)
+                // Merge any unknown states present in the graph (e.g., from cross-project nodes)
+                updateUiStatesFromGraphNodes(g.nodes)
+                model = g
                 return@launch
             }
             // Prioritize exact ID match, then fallback to first substring match by ID or summary
@@ -322,6 +351,8 @@ fun MainPage() {
                 if (fg != null) {
                     val sub = subgraphConnectedTo(fg, match.idReadable)
                     if (sub.isNotEmpty()) {
+                        // Merge any unknown states from this subgraph
+                        updateUiStatesFromGraphNodes(sub.nodes)
                         model = sub
                     } else {
                         // Fallback: fetch the issue-centric graph from backend if our full graph isn't ready/connected
