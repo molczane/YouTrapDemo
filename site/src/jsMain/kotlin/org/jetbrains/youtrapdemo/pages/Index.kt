@@ -157,7 +157,7 @@ fun MainPage() {
                 id = it.idReadable,
                 key = it.idReadable,
                 summary = it.summary,
-                state = IssueState.Unknown,
+                state = org.jetbrains.youtrapdemo.model.mapBackendStateToIssueState(it.state),
                 url = it.url,
                 projectId = it.project.name
             )
@@ -203,7 +203,7 @@ fun MainPage() {
                 id = it.idReadable,
                 key = it.idReadable,
                 summary = it.summary,
-                state = IssueState.Unknown,
+                state = org.jetbrains.youtrapdemo.model.mapBackendStateToIssueState(it.state),
                 url = it.url,
                 projectId = it.project.name
             )

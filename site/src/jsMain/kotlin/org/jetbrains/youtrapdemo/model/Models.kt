@@ -67,6 +67,7 @@ data class IssueLiteFromServer(
     val created: Long,
     val updated: Long,
     val url: String,
+    val state: String? = null,
 )
 
 @Serializable
@@ -92,6 +93,19 @@ data class GraphIssueFromServer(
     val url: String,
     val links: List<LinkEntry>? = null
 )
+
+fun mapBackendStateToIssueState(raw: String?): IssueState {
+    if (raw.isNullOrBlank()) return IssueState.Unknown
+    val norm = raw.trim().lowercase().replace(" ", "").replace("-", "").replace("_", "")
+    return when (norm) {
+        "open", "new" -> IssueState.Open
+        "inprogress" -> IssueState.InProgress
+        "blocked", "blocker" -> IssueState.Blocked
+        "fixed", "resolved", "done", "closed" -> IssueState.Fixed
+        "cancelled", "canceled" -> IssueState.Cancelled
+        else -> IssueState.Unknown
+    }
+}
 
 // Mapping from backend issue-centric graph to our GraphModel
 fun mapIssueGraphToGraphModel(items: List<GraphIssueFromServer>): GraphModel {
