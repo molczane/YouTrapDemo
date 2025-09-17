@@ -264,5 +264,5 @@ private fun hslToHex(h: Double, sPercent: Double, lPercent: Double): String {
     val b = ((b1 + m) * 255.0).toInt().coerceIn(0, 255)
 
     fun toHex(v: Int) = v.toString(16).padStart(2, '0')
-    return "#${'$'}{toHex(r)}${'$'}{toHex(g)}${'$'}{toHex(b)}"
+    return "#${toHex(r)}${toHex(g)}${toHex(b)}"
 }

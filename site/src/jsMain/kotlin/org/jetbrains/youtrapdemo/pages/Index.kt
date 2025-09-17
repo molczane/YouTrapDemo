@@ -78,6 +78,7 @@ fun MainPage() {
             println("jwtToken: $jwtToken")
             headers = mutableMapOf("Authorization" to "Bearer $jwtToken")
             val response = window.http.tryGet("https://youtrapbackend.onrender.com/api/user/me", headers)?.decodeToString()
+//            val response = window.http.tryGet("https://73b75f9736dd.ngrok-free.app/api/user/me", headers)?.decodeToString()
             userDto = response?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserDto>(it) } ?: UserDto( "Ernest", "e@g.pl", "")
             userDto?.let { user = UserProfile("1", it.name, it.email, it.picture) }
             println("Response: $response")
@@ -86,10 +87,11 @@ fun MainPage() {
 
     LaunchedEffect(Unit) {
         // Fetch user
-        val meResp = window.fetch("/api/auth/me").await()
+        //val meResp = window.fetch("/api/auth/me").await()
         if(headers != null) {
             val headers = mapOf("Authorization" to "Bearer $jwtToken")
             val response =
+//                window.http.tryGet("https://73b75f9736dd.ngrok-free.app/api/user/me", headers)?.decodeToString()
                 window.http.tryGet("https://youtrapbackend.onrender.com/api/user/me", headers)?.decodeToString()
             userDto = response?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserDto>(it) } ?: UserDto( "Ernest", "e@g.pl", "")
             userDto?.let { user = UserProfile("1", it.name, it.email, it.picture) }
@@ -113,6 +115,7 @@ fun MainPage() {
         // Load projects from the new backend using the provided JWT
         val fetchedProjects: List<ProjectDto> = if (headers != null) {
             val raw = window.http.tryGet("https://youtrapbackend.onrender.com/api/youtrack/projects", headers!!)?.decodeToString()
+//            val raw = window.http.tryGet("https://73b75f9736dd.ngrok-free.app/api/youtrack/projects", headers!!)?.decodeToString()
             val fromServer = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<ProjectDtoFromServer>>(it) } ?: emptyList()
             fromServer.map { ProjectDto(id = it.id, key = it.shortName, name = it.name) }
         } else emptyList()
@@ -134,6 +137,7 @@ fun MainPage() {
         scope.launch {
             try {
                 val url = "https://youtrapbackend.onrender.com/api/youtrack/issues/${issueId}/graph"
+//                val url = "https://73b75f9736dd.ngrok-free.app/api/youtrack/issues/${issueId}/graph"
                 val raw = window.http.tryGet(url, headers!!)?.decodeToString()
                 println("Graph raw: ${raw}")
                 val items: List<GraphIssueFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<GraphIssueFromServer>>(it) } ?: emptyList()
@@ -224,6 +228,7 @@ fun MainPage() {
         for (issue in issues) {
             try {
                 val url = "https://youtrapbackend.onrender.com/api/youtrack/issues/${issue.idReadable}/graph"
+//                val url = "https://73b75f9736dd.ngrok-free.app/api/youtrack/issues/${issue.idReadable}/graph"
                 val raw = window.http.tryGet(url, headers!!)?.decodeToString()
                 if (!raw.isNullOrBlank()) {
                     val items: List<GraphIssueFromServer> = json.decodeFromString<List<GraphIssueFromServer>>(raw)
@@ -256,6 +261,7 @@ fun MainPage() {
             fullProjectGraph = null
 
             val url = "https://youtrapbackend.onrender.com/api/youtrack/projects/${key}/issues"
+//            val url = "https://73b75f9736dd.ngrok-free.app/api/youtrack/projects/${key}/issues"
             val raw = window.http.tryGet(url, headers!!)?.decodeToString()
             println("Issues raw: $raw")
             val issues: List<IssueLiteFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<IssueLiteFromServer>>(it) } ?: emptyList()

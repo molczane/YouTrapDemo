@@ -38,6 +38,7 @@ fun LoginPage() {
             Div({ style { marginTop(1.25.cssRem) } }) {
                 Button(onClick = {
                     ctx.router.navigateTo("https://youtrapbackend.onrender.com/oauth2/authorization/google")
+//                    ctx.router.navigateTo("https://73b75f9736dd.ngrok-free.app/oauth2/authorization/google")
                 }) {
                     SpanText("Sign in with Google")
                 }
