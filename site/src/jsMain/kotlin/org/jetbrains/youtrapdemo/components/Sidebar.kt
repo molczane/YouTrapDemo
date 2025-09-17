@@ -40,7 +40,13 @@ fun ProjectSidebar(projects: List<ProjectDto>, selectedId: String?, uiConfig: Ui
                         property("cursor", "pointer")
                         color(if (selectedId == p.id) Color("#1A73E8") else Color("#2F3A4A"))
                     }
-                }) { SpanText("${p.key} — ${p.name}") }
+                }) {
+                    Span({ style {
+                        fontSize(0.95.cssRem)
+                        fontWeight(500)
+                        property("font-family", "Inter, Segoe UI, Roboto, system-ui, -apple-system, sans-serif")
+                    } }) { SpanText("${p.key} — ${p.name}") }
+                }
             }
         }
 
