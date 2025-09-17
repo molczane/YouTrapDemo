@@ -31,7 +31,6 @@ import org.jetbrains.youtrapdemo.model.mapIssueGraphToGraphModel
 import org.jetbrains.youtrapdemo.model.IssueNode
 import org.jetbrains.youtrapdemo.model.IssueState
 
-
 val json = Json {
     ignoreUnknownKeys = true
     // optional: isLenient = true, explicitNulls = false, encodeDefaults = true, prettyPrint = false, etc.

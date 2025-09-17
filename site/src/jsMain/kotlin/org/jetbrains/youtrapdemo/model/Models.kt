@@ -114,6 +114,7 @@ data class GraphIssueFromServer(
     val created: Long,
     val updated: Long,
     val url: String,
+    val state: String? = null,
     val links: List<LinkEntry>? = null
 )
 
@@ -137,13 +138,16 @@ fun mapIssueGraphToGraphModel(items: List<GraphIssueFromServer>): GraphModel {
 
     items.forEach { issue ->
         if (!nodesMap.containsKey(issue.idReadable)) {
+            val mapped = mapBackendStateToIssueState(issue.state)
+            val raw = issue.state?.trim()
             nodesMap[issue.idReadable] = IssueNode(
                 id = issue.idReadable,
                 key = issue.idReadable,
                 summary = issue.summary,
-                state = IssueState.Unknown,
+                state = mapped,
                 url = issue.url,
-                projectId = issue.project.name
+                projectId = issue.project.name,
+                stateLabel = if (mapped == IssueState.Unknown) raw?.takeUnless { it.isBlank() } else null
             )
         }
     }
