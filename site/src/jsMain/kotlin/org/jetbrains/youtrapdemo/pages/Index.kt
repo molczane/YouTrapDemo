@@ -22,6 +22,7 @@ import org.jetbrains.youtrapdemo.model.ProjectDto
 import org.jetbrains.youtrapdemo.model.UiConfig
 import org.jetbrains.youtrapdemo.model.UserProfile
 import kotlinx.serialization.json.Json
+import org.jetbrains.youtrapdemo.model.UserDto
 import org.jetbrains.youtrapdemo.model.isNotEmpty
 
 
@@ -37,6 +38,7 @@ fun MainPage() {
     val scope = rememberCoroutineScope()
 
     var user by remember { mutableStateOf<UserProfile?>(null) }
+    var userDto by remember { mutableStateOf<UserDto?>(null) }
     var projects by remember { mutableStateOf<List<ProjectDto>>(emptyList()) }
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
 
@@ -63,7 +65,8 @@ fun MainPage() {
             println("jwtToken: $jwtToken")
             val headers = mapOf("Authorization" to "Bearer $jwtToken")
             val response = window.http.tryGet("https://youtrapbackend.onrender.com/api/user/me", headers)?.decodeToString()
-            user = response?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserProfile>(it) } ?: UserProfile("1", "Ernest", "e@g.pl", "")
+            userDto = response?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserDto>(it) } ?: UserDto( "Ernest", "e@g.pl", "")
+            userDto?.let { user = UserProfile("1", it.name, it.email, it.picture) }
             println("Response: $response")
         }
     }

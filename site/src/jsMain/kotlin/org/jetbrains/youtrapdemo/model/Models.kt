@@ -34,9 +34,13 @@ fun GraphModel.isNotEmpty() = nodes.isNotEmpty() || edges.isNotEmpty()
 
 @Serializable
 data class ProjectDto(val id: String, val key: String, val name: String)
+@Serializable
+data class ProjectDtoFromServer(val id: String, val name: String, val shortName: String)
 
 @Serializable
 data class UserProfile(val id: String, val name: String, val email: String, val avatarUrl: String)
+@Serializable
+data class UserDto(val name: String, val email: String, val picture: String)
 @Serializable
 data class UiConfig(
     val stateColors: Map<String, String> = emptyMap(),
