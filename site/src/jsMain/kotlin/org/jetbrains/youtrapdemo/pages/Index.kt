@@ -280,6 +280,16 @@ fun MainPage() {
                     // blocker -> blocked
                     adj.getOrPut(e.fromId) { mutableSetOf() }.add(e.toId)
                 }
+                LinkType.Subtask -> {
+                    // Treat a blocked subtask as blocking its parent.
+                    // Our edges are parent -> subtask, so to move from a blocked subtask to its parent
+                    // we traverse the reverse direction (subtask -> parent).
+                    adj.getOrPut(e.toId) { mutableSetOf() }.add(e.fromId)
+                }
+                // If Parent edges ever appear, treat them similarly (child -> parent)
+                LinkType.Parent -> {
+                    adj.getOrPut(e.toId) { mutableSetOf() }.add(e.fromId)
+                }
                 else -> Unit
             }
         }
