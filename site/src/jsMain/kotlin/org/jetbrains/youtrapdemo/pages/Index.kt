@@ -63,6 +63,7 @@ fun MainPage() {
             println("jwtToken: $jwtToken")
             val headers = mapOf("Authorization" to "Bearer $jwtToken")
             val response = window.http.tryGet("https://youtrapbackend.onrender.com/api/user/me", headers)?.decodeToString()
+            user = response?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserProfile>(it) } ?: UserProfile("1", "Ernest", "e@g.pl", "")
             println("Response: $response")
         }
     }
@@ -70,6 +71,8 @@ fun MainPage() {
     LaunchedEffect(Unit) {
         // Fetch user
         val meResp = window.fetch("/api/auth/me").await()
+        val headers = mapOf("Authorization" to "Bearer $jwtToken")
+        val response = window.http.tryGet("https://youtrapbackend.onrender.com/api/user/me", headers)?.decodeToString()
         if (meResp.status.toInt() == 401) {
             ctx.router.navigateTo("/login")
             return@LaunchedEffect
