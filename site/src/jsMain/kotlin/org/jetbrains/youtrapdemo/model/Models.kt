@@ -161,14 +161,15 @@ fun mapIssueGraphToGraphModel(items: List<GraphIssueFromServer>): GraphModel {
         else -> LinkType.Unknown
     }
 
-    fun colorFor(type: LinkType): String = when (type) {
-        LinkType.DependsOn -> "#e67e22"
-        LinkType.Relates -> "#8e44ad"
-        LinkType.Blocks -> "#e74c3c"
-        LinkType.Duplicates -> "#2980b9"
-        LinkType.Subtask -> "#16a085"
-        LinkType.Parent -> "#34495e"
-        LinkType.Unknown -> "#95a5a6" // neutral gray for unknown
+    fun colorFor(type: LinkType): String {
+        // Use the same color mapping as the legend (DEFAULT_UI_CONFIG.linkTypeColors)
+        val fromConfig = DEFAULT_UI_CONFIG.linkTypeColors[type.name]
+        if (fromConfig != null) return fromConfig
+        // Fallback for unknown / unmapped link types
+        return when (type) {
+            LinkType.Unknown -> "#95a5a6" // neutral gray for unknown
+            else -> "#888888"
+        }
     }
 
     val edges = buildList {
