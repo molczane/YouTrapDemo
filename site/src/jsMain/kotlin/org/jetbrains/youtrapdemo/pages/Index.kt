@@ -152,7 +152,33 @@ fun MainPage() {
     }
 
     Div({ style { width(100.vw); height(100.vh); display(DisplayStyle.Flex); flexDirection(FlexDirection.Column); backgroundColor(Color("#FAFBFD")) } }) {
-        HeaderBar(user?.name, user?.avatarUrl)
+        HeaderBar(user?.name, user?.avatarUrl) {
+            // onLogout
+            scope.launch {
+                try {
+                    // Attempt backend logout (clears mock cookie if used)
+                    runCatching { window.fetch("/api/auth/logout").await() }
+                    // Reset local state
+                    user = null
+                    userDto = null
+                    projects = emptyList()
+                    selectedProjectId = null
+                    uiConfig = UiConfig()
+                    showOnlyBlockers = false
+                    hideResolved = true
+                    query = ""
+                    model = GraphModel(emptyList(), emptyList())
+                    loading = false
+                    error = null
+                    searchJob?.cancel()
+                    searchJob = null
+                    jwtToken = null
+                    headers = null
+                } finally {
+                    ctx.router.navigateTo("/login")
+                }
+            }
+        }
         FiltersBar(showOnlyBlockers, { showOnlyBlockers = it }, hideResolved, { hideResolved = it }, query) { q -> query = q }
         Div({ style { flexGrow(1); display(DisplayStyle.Flex); minHeight(0.px) } }) {
             Div({ style { flexGrow(1); minWidth(0.px); position(Position.Relative); backgroundColor(Color.white) } }) {

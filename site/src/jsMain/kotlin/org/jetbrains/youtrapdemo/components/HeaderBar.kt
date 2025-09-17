@@ -1,13 +1,16 @@
 package org.jetbrains.youtrapdemo.components
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import com.varabyte.kobweb.silk.components.text.SpanText
 import org.jetbrains.compose.web.css.*
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Img
+import org.jetbrains.compose.web.dom.Button
 
 @Composable
-fun HeaderBar(userName: String?, avatarUrl: String?) {
+fun HeaderBar(userName: String?, avatarUrl: String?, onLogout: (() -> Unit)? = null) {
+    var menuOpen by remember { mutableStateOf(false) }
+
     // YouTrack-like top bar: dark background, subtle shadow, left logo + title, right user area
     Div({
         style {
@@ -21,6 +24,10 @@ fun HeaderBar(userName: String?, avatarUrl: String?) {
             position(Position.Sticky)
             top(0.px)
             property("z-index", "10")
+        }
+        onClick {
+            // Clicking header background closes the menu if open
+            if (menuOpen) menuOpen = false
         }
     }) {
         // Left: Logo + Title
@@ -39,7 +46,29 @@ fun HeaderBar(userName: String?, avatarUrl: String?) {
         }
 
         // Right: user avatar + name
-        Div({ style { display(DisplayStyle.Flex); gap(0.5.cssRem); alignItems(AlignItems.Center) } }) {
+        Div({
+            style {
+                display(DisplayStyle.Flex)
+                gap(0.5.cssRem)
+                alignItems(AlignItems.Center)
+                position(Position.Relative)
+                property("cursor", "pointer")
+            }
+            attr("role", "button")
+            attr("tabindex", "0")
+            attr("aria-expanded", if (menuOpen) "true" else "false")
+            onClick { evt ->
+                evt.stopPropagation()
+                menuOpen = !menuOpen
+            }
+            onKeyDown { evt ->
+                val key = evt.key
+                if (key == "Enter" || key == " ") {
+                    evt.preventDefault()
+                    menuOpen = !menuOpen
+                }
+            }
+        }) {
             if (!avatarUrl.isNullOrBlank()) {
                 Img(src = avatarUrl, alt = "avatar") {
                     style {
@@ -51,6 +80,42 @@ fun HeaderBar(userName: String?, avatarUrl: String?) {
                 }
             }
             Div({ style { fontSize(0.95.cssRem); color(Color("rgba(255,255,255,0.9)")) } }) { SpanText(userName ?: "Guest") }
+
+            if (menuOpen) {
+                Div({ style {
+                    position(Position.Absolute)
+                    top(36.px)
+                    right(0.px)
+                    backgroundColor(Color.white)
+                    color(Color("#2F3A4A"))
+                    borderRadius(8.px)
+                    property("box-shadow", "0 8px 24px rgba(0,0,0,.18)")
+                    property("border", "1px solid #E4E7EB")
+                    padding(0.5.cssRem)
+                    minWidth(160.px)
+                }
+                onClick { evt -> evt.stopPropagation() }
+                }) {
+                    Div({ style { padding(0.5.cssRem); fontSize(0.9.cssRem) } }) { SpanText(userName ?: "Signed in") }
+                    Div({ style { property("border-top", "1px solid #EDEFF2"); marginTop(0.25.cssRem) } }) {}
+                    Button(attrs = {
+                        onClick {
+                            menuOpen = false
+                            onLogout?.invoke()
+                        }
+                        style {
+                            width(100.percent)
+                            textAlign("left")
+                            padding(0.5.cssRem)
+                            borderRadius(6.px)
+                            property("border", "1px solid transparent")
+                            backgroundColor(Color.transparent)
+                            property("cursor", "pointer")
+                            property("transition", "background-color .15s ease, border-color .15s ease")
+                        }
+                    }) { SpanText("Sign out") }
+                }
+            }
         }
     }
 }
