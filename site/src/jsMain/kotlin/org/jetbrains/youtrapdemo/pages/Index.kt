@@ -3,6 +3,8 @@ package org.jetbrains.youtrapdemo.pages
 import androidx.compose.runtime.*
 import com.varabyte.kobweb.browser.http.FetchDefaults.Headers
 import com.varabyte.kobweb.browser.http.http
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.modifiers.color
 import com.varabyte.kobweb.core.Page
 import com.varabyte.kobweb.core.rememberPageContext
 import com.varabyte.kobweb.silk.components.text.SpanText
@@ -403,14 +405,36 @@ fun MainPage() {
         FiltersBar(showOnlyBlockers, { showOnlyBlockers = it }, hideResolved, { hideResolved = it }, query) { q -> query = q }
         Div({ style { flexGrow(1); display(DisplayStyle.Flex); minHeight(0.px) } }) {
             Div({ style { flexGrow(1); minWidth(0.px); position(Position.Relative); backgroundColor(Color.white) } }) {
-                if (loading) {
-                    Div({ style { padding(1.cssRem) } }) { SpanText("Loading graph…") }
-                } else if (error != null) {
-                    Div({ style { padding(1.cssRem); color(Color.red) } }) { SpanText(error ?: "") }
+                val isGraphBusy = loading || (buildGraphJob?.isActive == true)
+                if (error != null) {
+                    Div({ style { padding(1.cssRem); color(Color.red) } }) { SpanText(error ?: "", Modifier.color(Color.black)) }
                 } else if (model.nodes.isEmpty()) {
-                    Div({ style { padding(1.cssRem) } }) { SpanText("No data") }
+                    // No nodes yet. If busy, show a loading notice; otherwise no data.
+                    if (isGraphBusy) {
+                        Div({ style { padding(1.cssRem) } }) { SpanText("Loading graph…", Modifier.color(Color.black)) }
+                    } else {
+                        Div({ style { padding(1.cssRem) } }) { SpanText("No data", Modifier.color(Color.black)) }
+                    }
                 } else {
+                    // Show graph
                     GraphCanvas(model, uiConfig.stateColors)
+                    // Overlay loader when background work is ongoing
+                    if (isGraphBusy) {
+                        Div({
+                            style {
+                                position(Position.Absolute)
+                                top(10.px); right(10.px)
+                                property("background", "rgba(255,255,255,0.9)")
+                                padding(0.5.cssRem)
+                                borderRadius(8.px)
+                                property("box-shadow", "0 2px 6px rgba(0,0,0,.12)")
+                                property("border", "1px solid #E4E7EB")
+                                property("z-index", "3")
+                            }
+                            attr("role", "status")
+                            attr("aria-live", "polite")
+                        }) { SpanText("Loading graph…", Modifier.color(Color.black)) }
+                    }
                 }
             }
             ProjectSidebar(projects, selectedProjectId, uiConfig) { id ->

@@ -70,6 +70,7 @@ fun ProjectSidebar(projects: List<ProjectDto>, selectedId: String?, uiConfig: Ui
                             borderRadius(8.px)
                             property("border", "1px solid #D6DAE1")
                             backgroundColor(Color.white)
+                            color(Color.black)
                         }
                     }
                 }
