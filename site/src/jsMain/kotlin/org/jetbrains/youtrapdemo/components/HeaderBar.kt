@@ -1,6 +1,8 @@
 package org.jetbrains.youtrapdemo.components
 
 import androidx.compose.runtime.*
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.modifiers.color
 import com.varabyte.kobweb.silk.components.text.SpanText
 import org.jetbrains.compose.web.css.*
 import org.jetbrains.compose.web.dom.Div
@@ -113,7 +115,7 @@ fun HeaderBar(userName: String?, avatarUrl: String?, onLogout: (() -> Unit)? = n
                             property("cursor", "pointer")
                             property("transition", "background-color .15s ease, border-color .15s ease")
                         }
-                    }) { SpanText("Sign out") }
+                    }) { SpanText("Sign out", Modifier.color(Color.black)) }
                 }
             }
         }
