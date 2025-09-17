@@ -60,8 +60,9 @@ fun MainPage() {
         if(currentUrl.contains("token=")) {
             jwtToken = window.location.search
                 .substringAfter("token=")
+            println("jwtToken: $jwtToken")
             val headers = mapOf("Authorization" to "Bearer $jwtToken")
-            val response = window.http.get("https://youtrapbackend.onrender.com/api/user/me", headers).decodeToString()
+            val response = window.http.tryGet("https://youtrapbackend.onrender.com/api/user/me", headers)?.decodeToString()
             println("Response: $response")
         }
     }
