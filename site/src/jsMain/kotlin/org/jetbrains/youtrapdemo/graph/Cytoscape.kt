@@ -97,7 +97,7 @@ fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
             }
             fun clamp(v: Int) = v.coerceIn(0, 255)
             fun toHex(v: Int) = v.toString(16).padStart(2, '0')
-            fun rgbToHex(r: Int, g: Int, b: Int) = "#${'$'}{toHex(r)}${'$'}{toHex(g)}${'$'}{toHex(b)}"
+            fun rgbToHex(r: Int, g: Int, b: Int) = "#${toHex(r)}${toHex(g)}${toHex(b)}"
             fun darkenHex(hex: String, factor: Double): String {
                 val (r0, g0, b0) = parseHex(hex)
                 val r = clamp((r0 * (1.0 - factor)).toInt())
@@ -141,26 +141,18 @@ fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
             nodeStyle.style["text-wrap"] = "wrap"
             nodeStyle.style["text-max-width"] = "50px"
             nodeStyle.style["padding"] = "4px"
-            nodeStyle.style["cursor"] = "pointer"
-            // Nice border & subtle shadow
+            // Nice border (avoid unsupported cursor/shadow properties)
             nodeStyle.style["border-width"] = 0.5
             nodeStyle.style["border-style"] = "solid"
             nodeStyle.style["border-color"] = borderColorFn
             nodeStyle.style["border-opacity"] = 0.5
-            nodeStyle.style["shadow-blur"] = 4
-            nodeStyle.style["shadow-color"] = "#000000"
-            nodeStyle.style["shadow-opacity"] = 0.08
-            nodeStyle.style["shadow-offset-x"] = 0
-            nodeStyle.style["shadow-offset-y"] = 1
 
-            // Hover: emphasize border and use a lighter accent
+            // Hover emphasis via class selector instead of :hover pseudo
             val nodeHoverStyle = js("({})")
-            nodeHoverStyle.selector = "node:hover"
+            nodeHoverStyle.selector = "node.hovered"
             nodeHoverStyle.style = js("({})")
-            nodeHoverStyle.style["border-width"] = 0.3
+            nodeHoverStyle.style["border-width"] = 0.7
             nodeHoverStyle.style["border-color"] = borderHoverColorFn
-            nodeHoverStyle.style["shadow-blur"] = 6
-            nodeHoverStyle.style["shadow-opacity"] = 0.14
 
             val edgeStyle = js("({})")
             edgeStyle.selector = "edge"
@@ -184,17 +176,19 @@ fun GraphCanvas(model: GraphModel, stateColors: Map<String, String>) {
 
             val cy = cytoscape(options)
 
-            // On hover: show issue summary instead of key
+            // On hover: show issue summary instead of key and add hovered class
             cy.on("mouseover", "node") { evt: dynamic ->
                 val t = evt.target
                 val summary = t.data("summary") as String? ?: ""
                 if (summary.isNotBlank()) t.data("label", summary)
+                t.addClass("hovered")
             }
-            // On leave: restore key as the label
+            // On leave: restore key as the label and remove hovered class
             cy.on("mouseout", "node") { evt: dynamic ->
                 val t = evt.target
                 val key = t.data("key") as String? ?: t.id() as String
                 t.data("label", key)
+                t.removeClass("hovered")
             }
 
             // Click opens YouTrack issue URL

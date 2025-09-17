@@ -33,6 +33,7 @@ import org.jetbrains.youtrapdemo.model.GraphIssueFromServer
 import org.jetbrains.youtrapdemo.model.mapIssueGraphToGraphModel
 import org.jetbrains.youtrapdemo.model.IssueNode
 import org.jetbrains.youtrapdemo.model.IssueState
+import org.jetbrains.youtrapdemo.model.LinkType
 
 val json = Json {
     ignoreUnknownKeys = true
@@ -254,6 +255,53 @@ fun MainPage() {
         return GraphModel(nodes, edges)
     }
 
+    // Filter graph to components reachable from any Blocked node by traversing only 'is required for' edges.
+    // We approximate 'is required for' as the reverse direction of DependsOn edges.
+    fun filterToBlockersSubgraphs(graph: GraphModel): GraphModel {
+        if (graph.nodes.isEmpty()) return GraphModel(emptyList(), emptyList())
+        val blockedIds = graph.nodes.filter { it.state == IssueState.Blocked }.map { it.id }.toSet()
+        if (blockedIds.isEmpty()) return GraphModel(emptyList(), emptyList())
+
+        // Build adjacency for "is required for" traversals.
+        // We want to start from blocked nodes and be able to reach connected issues.
+        // Treat edges as follows:
+        // - DependsOn: use FORWARD direction (fromId -> toId). This lets us expand from a blocked issue
+        //   to the issues it references via "Depend" (as seen in backend data). This matches user expectation
+        //   that starting from a blocked issue like BE-9 we can reach BE-7, then BE-3, etc.
+        // - Blocks: use natural direction (fromId -> toId), since a blocker points to the blocked issue.
+        val adj = mutableMapOf<String, MutableSet<String>>()
+        graph.edges.forEach { e ->
+            when (e.type) {
+                LinkType.DependsOn -> {
+                    // forward: dependent -> prerequisite
+                    adj.getOrPut(e.fromId) { mutableSetOf() }.add(e.toId)
+                }
+                LinkType.Blocks -> {
+                    // blocker -> blocked
+                    adj.getOrPut(e.fromId) { mutableSetOf() }.add(e.toId)
+                }
+                else -> Unit
+            }
+        }
+
+        val visited = linkedSetOf<String>()
+        val stack = ArrayDeque<String>()
+        // Seed with all blocked
+        blockedIds.forEach { id ->
+            if (visited.add(id)) stack.add(id)
+        }
+        while (stack.isNotEmpty()) {
+            val v = stack.removeLast()
+            adj[v]?.forEach { w ->
+                if (visited.add(w)) stack.add(w)
+            }
+        }
+
+        val nodes = graph.nodes.filter { it.id in visited }
+        val edges = graph.edges.filter { it.fromId in visited && it.toId in visited }
+        return GraphModel(nodes, edges)
+    }
+
     suspend fun buildFullProjectGraph(issues: List<IssueLiteFromServer>): GraphModel {
         // Seed with all project issues as nodes (so even isolated ones are shown)
         val nodesMap = linkedMapOf<String, IssueNode>()
@@ -347,7 +395,7 @@ fun MainPage() {
                 updateUiStatesFromGraphNodes(combined.nodes)
                 fullProjectGraph = combined
                 if (query.trim().isBlank() && selectedProjectKey == key) {
-                    model = combined
+                    model = if (showOnlyBlockers) filterToBlockersSubgraphs(combined) else combined
                 }
             }
         } catch (t: Throwable) {
@@ -357,16 +405,17 @@ fun MainPage() {
         }
     }
 
-    LaunchedEffect(query, issuesForProject) {
+    LaunchedEffect(query, issuesForProject, showOnlyBlockers) {
         searchJob?.cancel()
         searchJob = scope.launch {
             delay(300)
             val q = query.trim()
             if (q.isBlank()) {
                 // With no query, draw all project issues and all relations between them
-                val g = fullProjectGraph ?: graphFromProjectIssues(issuesForProject)
+                val base = fullProjectGraph ?: graphFromProjectIssues(issuesForProject)
                 // Merge any unknown states present in the graph (e.g., from cross-project nodes)
-                updateUiStatesFromGraphNodes(g.nodes)
+                updateUiStatesFromGraphNodes(base.nodes)
+                val g = if (showOnlyBlockers) filterToBlockersSubgraphs(base) else base
                 model = g
                 return@launch
             }
@@ -379,10 +428,11 @@ fun MainPage() {
                 // Show the connected subgraph for the found issue. Prefer the prebuilt full project graph.
                 val fg = fullProjectGraph
                 if (fg != null) {
-                    val sub = subgraphConnectedTo(fg, match.idReadable)
-                    if (sub.isNotEmpty()) {
+                    val baseSub = subgraphConnectedTo(fg, match.idReadable)
+                    if (baseSub.isNotEmpty()) {
                         // Merge any unknown states from this subgraph
-                        updateUiStatesFromGraphNodes(sub.nodes)
+                        updateUiStatesFromGraphNodes(baseSub.nodes)
+                        val sub = if (showOnlyBlockers) filterToBlockersSubgraphs(baseSub) else baseSub
                         model = sub
                     } else {
                         // Fallback: fetch the issue-centric graph from backend if our full graph isn't ready/connected
@@ -394,7 +444,8 @@ fun MainPage() {
                 }
             } else {
                 // No match: keep showing project issues (and relations, if ready)
-                model = fullProjectGraph ?: graphFromProjectIssues(issuesForProject)
+                val base = fullProjectGraph ?: graphFromProjectIssues(issuesForProject)
+                model = if (showOnlyBlockers) filterToBlockersSubgraphs(base) else base
             }
         }
     }
