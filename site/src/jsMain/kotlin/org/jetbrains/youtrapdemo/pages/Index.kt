@@ -28,6 +28,8 @@ import org.jetbrains.youtrapdemo.model.ProjectDtoFromServer
 import org.jetbrains.youtrapdemo.model.IssueLiteFromServer
 import org.jetbrains.youtrapdemo.model.GraphIssueFromServer
 import org.jetbrains.youtrapdemo.model.mapIssueGraphToGraphModel
+import org.jetbrains.youtrapdemo.model.IssueNode
+import org.jetbrains.youtrapdemo.model.IssueState
 
 
 val json = Json {
@@ -56,10 +58,12 @@ fun MainPage() {
     var query by remember { mutableStateOf("") }
 
     var model by remember { mutableStateOf(GraphModel(emptyList(), emptyList())) }
+    var fullProjectGraph by remember { mutableStateOf<GraphModel?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     var searchJob by remember { mutableStateOf<Job?>(null) }
+    var buildGraphJob by remember { mutableStateOf<Job?>(null) }
 
     val currentUrl by remember { mutableStateOf(window.location.href) }
 
@@ -147,22 +151,86 @@ fun MainPage() {
         }
     }
 
+    fun graphFromProjectIssues(issues: List<IssueLiteFromServer>): GraphModel {
+        val nodes = issues.map {
+            IssueNode(
+                id = it.idReadable,
+                key = it.idReadable,
+                summary = it.summary,
+                state = IssueState.Unknown,
+                url = it.url,
+                projectId = it.project.name
+            )
+        }
+        return GraphModel(nodes, emptyList())
+    }
+
+    suspend fun buildFullProjectGraph(issues: List<IssueLiteFromServer>): GraphModel {
+        // Seed with all project issues as nodes (so even isolated ones are shown)
+        val nodesMap = linkedMapOf<String, IssueNode>()
+        issues.forEach { it ->
+            nodesMap[it.idReadable] = IssueNode(
+                id = it.idReadable,
+                key = it.idReadable,
+                summary = it.summary,
+                state = IssueState.Unknown,
+                url = it.url,
+                projectId = it.project.name
+            )
+        }
+        val edgeSet = LinkedHashSet<String>()
+        val edges = mutableListOf<org.jetbrains.youtrapdemo.model.EdgeModel>()
+
+        // For each issue, fetch its dependency graph and merge
+        for (issue in issues) {
+            try {
+                val url = "https://youtrapbackend.onrender.com/api/youtrack/issues/${issue.idReadable}/graph"
+                val raw = window.http.tryGet(url, headers!!)?.decodeToString()
+                if (!raw.isNullOrBlank()) {
+                    val items: List<GraphIssueFromServer> = json.decodeFromString<List<GraphIssueFromServer>>(raw)
+                    val gm = mapIssueGraphToGraphModel(items)
+                    // Merge nodes
+                    gm.nodes.forEach { n -> if (!nodesMap.containsKey(n.id)) nodesMap[n.id] = n }
+                    // Merge edges with de-duplication by fromId|toId|type
+                    gm.edges.forEach { e ->
+                        val key = "${e.fromId}|${e.toId}|${e.type}"
+                        if (edgeSet.add(key)) {
+                            edges.add(e)
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // Best-effort: ignore individual failures
+            }
+        }
+        return GraphModel(nodes = nodesMap.values.toList(), edges = edges)
+    }
+
     LaunchedEffect(selectedProjectKey) {
         if (headers == null) return@LaunchedEffect
         val key = selectedProjectKey ?: return@LaunchedEffect
         try {
             loading = true
             error = null
+            // cancel any previous build job and reset full graph
+            buildGraphJob?.cancel()
+            fullProjectGraph = null
+
             val url = "https://youtrapbackend.onrender.com/api/youtrack/projects/${key}/issues"
             val raw = window.http.tryGet(url, headers!!)?.decodeToString()
-            println("Issues raw: ${raw}")
+            println("Issues raw: $raw")
             val issues: List<IssueLiteFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<IssueLiteFromServer>>(it) } ?: emptyList()
             issuesForProject = issues
-            val firstId = issues.firstOrNull()?.idReadable
-            if (firstId != null) {
-                loadIssueGraph(firstId)
-            } else {
-                model = GraphModel(emptyList(), emptyList())
+            // Show all issues as nodes immediately
+            model = graphFromProjectIssues(issues)
+
+            // Build a full project graph with relations in the background
+            buildGraphJob = scope.launch {
+                val combined = buildFullProjectGraph(issues)
+                fullProjectGraph = combined
+                if (query.trim().isBlank() && selectedProjectKey == key) {
+                    model = combined
+                }
             }
         } catch (t: Throwable) {
             error = t.message
@@ -176,10 +244,22 @@ fun MainPage() {
         searchJob = scope.launch {
             delay(300)
             val q = query.trim()
-            if (q.isBlank()) return@launch
-            val match = issuesForProject.firstOrNull { it.idReadable.contains(q, ignoreCase = true) }
+            if (q.isBlank()) {
+                // With no query, draw all project issues and all relations between them
+                model = fullProjectGraph ?: graphFromProjectIssues(issuesForProject)
+                return@launch
+            }
+            // Prioritize exact ID match, then fallback to first substring match by ID or summary
+            val exact = issuesForProject.firstOrNull { it.idReadable.equals(q, ignoreCase = true) }
+            val match = exact ?: issuesForProject.firstOrNull {
+                it.idReadable.contains(q, ignoreCase = true) || it.summary.contains(q, ignoreCase = true)
+            }
             if (match != null) {
-                loadIssueGraph(match.idReadable)
+                // Limit the view strictly to the found issue (single node, no edges) as requested
+                model = graphFromProjectIssues(listOf(match))
+            } else {
+                // No match: keep showing project issues
+                model = graphFromProjectIssues(issuesForProject)
             }
         }
     }
@@ -200,6 +280,9 @@ fun MainPage() {
                     showOnlyBlockers = false
                     hideResolved = true
                     query = ""
+                    buildGraphJob?.cancel()
+                    buildGraphJob = null
+                    fullProjectGraph = null
                     model = GraphModel(emptyList(), emptyList())
                     loading = false
                     error = null
