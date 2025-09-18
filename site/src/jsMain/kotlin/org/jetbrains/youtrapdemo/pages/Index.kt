@@ -121,7 +121,6 @@ fun MainPage() {
         if(headers != null) {
             val headers = mapOf("Authorization" to "Bearer $jwtToken")
             val response =
-//                window.http.tryGet("https://73b75f9736dd.ngrok-free.app/api/user/me", headers)?.decodeToString()
                 window.http.tryGet("https://youtrapbackend.onrender.com/api/user/me", headers)?.decodeToString()
             userDto = response?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserDto>(it) } ?: UserDto( "Ernest", "e@g.pl", "")
             userDto?.let { user = UserProfile("1", it.name, it.email, it.picture) }
@@ -129,13 +128,6 @@ fun MainPage() {
         else {
             ctx.router.navigateTo("/login")
         }
-//        if (meResp.status.toInt() == 401) {
-//            ctx.router.navigateTo("/login")
-//            return@LaunchedEffect
-//        }
-
-//        val userEndpointResponse = window.http.get("/api/auth/me").decodeToString()
-//        user = userEndpointResponse.takeIf { it.isNotBlank() }?.let { json.decodeFromString<UserProfile>(it) }
         println("User: $user")
 
         // Initialize UI config locally (no remote fetch)
@@ -145,7 +137,6 @@ fun MainPage() {
         // Load projects from the new backend using the provided JWT
         val fetchedProjects: List<ProjectDto> = if (headers != null) {
             val raw = window.http.tryGet("https://youtrapbackend.onrender.com/api/youtrack/projects", headers!!)?.decodeToString()
-//            val raw = window.http.tryGet("https://73b75f9736dd.ngrok-free.app/api/youtrack/projects", headers!!)?.decodeToString()
             val fromServer = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<ProjectDtoFromServer>>(it) } ?: emptyList()
             fromServer.map { ProjectDto(id = it.id, key = it.shortName, name = it.name) }
         } else emptyList()
@@ -187,11 +178,27 @@ fun MainPage() {
         scope.launch {
             try {
                 val url = "https://youtrapbackend.onrender.com/api/youtrack/issues/${issueId}/graph"
-//                val url = "https://73b75f9736dd.ngrok-free.app/api/youtrack/issues/${issueId}/graph"
                 val raw = window.http.tryGet(url, headers!!)?.decodeToString()
                 println("Graph raw: ${raw}")
                 val items: List<GraphIssueFromServer> = raw?.takeIf { it.isNotBlank() }?.let { json.decodeFromString<List<GraphIssueFromServer>>(it) } ?: emptyList()
-                val gm = mapIssueGraphToGraphModel(items)
+                // Enrich placeholders using current project issues so states/summaries are preserved
+                val enrichFn: (String) -> IssueNode? = { wantedId ->
+                    val src = issuesForProject.firstOrNull { it.idReadable == wantedId }
+                    if (src != null) {
+                        val mapped = org.jetbrains.youtrapdemo.model.mapBackendStateToIssueState(src.state)
+                        val raw = src.state?.trim()
+                        IssueNode(
+                            id = src.idReadable,
+                            key = src.idReadable,
+                            summary = src.summary,
+                            state = mapped,
+                            url = src.url,
+                            projectId = src.project.name,
+                            stateLabel = if (mapped == IssueState.Unknown) raw?.takeUnless { it.isBlank() } else null
+                        )
+                    } else null
+                }
+                val gm = mapIssueGraphToGraphModel(items, enrich = enrichFn)
                 // Update UI state colors with any unknown labels from this graph (may include cross-project issues)
                 updateUiStatesFromGraphNodes(gm.nodes)
                 model = gm
@@ -337,13 +344,29 @@ fun MainPage() {
         for (issue in issues) {
             try {
                 val url = "https://youtrapbackend.onrender.com/api/youtrack/issues/${issue.idReadable}/graph"
-//                val url = "https://73b75f9736dd.ngrok-free.app/api/youtrack/issues/${issue.idReadable}/graph"
                 val raw = window.http.tryGet(url, headers!!)?.decodeToString()
                 if (!raw.isNullOrBlank()) {
                     val items: List<GraphIssueFromServer> = json.decodeFromString<List<GraphIssueFromServer>>(raw)
-                    val gm = mapIssueGraphToGraphModel(items)
-                    // Merge nodes
-                    gm.nodes.forEach { n -> if (!nodesMap.containsKey(n.id)) nodesMap[n.id] = n }
+                    val gm = mapIssueGraphToGraphModel(items, enrich = { id -> nodesMap[id] })
+                    // Merge nodes with upgrade of placeholders when richer data arrives
+                    gm.nodes.forEach { n ->
+                        val existing = nodesMap[n.id]
+                        if (existing == null) {
+                            nodesMap[n.id] = n
+                        } else {
+                            val newIsBetter =
+                                (existing.state == IssueState.Unknown && n.state != IssueState.Unknown) ||
+                                (existing.stateLabel == null && n.stateLabel != null) ||
+                                (existing.summary.isBlank() && n.summary.isNotBlank())
+                            if (newIsBetter) {
+                                nodesMap[n.id] = existing.copy(
+                                    state = if (existing.state == IssueState.Unknown) n.state else existing.state,
+                                    stateLabel = existing.stateLabel ?: n.stateLabel,
+                                    summary = if (existing.summary.isBlank()) n.summary else existing.summary
+                                )
+                            }
+                        }
+                    }
                     // Merge edges with de-duplication by fromId|toId|type
                     gm.edges.forEach { e ->
                         val key = "${e.fromId}|${e.toId}|${e.type}"

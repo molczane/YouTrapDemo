@@ -132,7 +132,10 @@ fun mapBackendStateToIssueState(raw: String?): IssueState {
 }
 
 // Mapping from backend issue-centric graph to our GraphModel
-fun mapIssueGraphToGraphModel(items: List<GraphIssueFromServer>): GraphModel {
+fun mapIssueGraphToGraphModel(
+    items: List<GraphIssueFromServer>,
+    enrich: ((String) -> IssueNode?)? = null
+): GraphModel {
     // Build a mutable map of nodes so we can add placeholders for linked issues
     val nodesMap = linkedMapOf<String, IssueNode>()
 
@@ -185,17 +188,22 @@ fun mapIssueGraphToGraphModel(items: List<GraphIssueFromServer>): GraphModel {
                     val otherId = ref.idReadable
                     // Add placeholder node if it's missing
                     if (!nodesMap.containsKey(otherId)) {
-                        val url = "$srcBaseUrl/$otherId"
-                        // Try to keep project the same as source (IDs in YouTrack often share the same project prefix)
-                        val projectId = src.project.name
-                        nodesMap[otherId] = IssueNode(
-                            id = otherId,
-                            key = otherId,
-                            summary = "",
-                            state = IssueState.Unknown,
-                            url = url,
-                            projectId = projectId
-                        )
+                        val enriched = enrich?.invoke(otherId)
+                        if (enriched != null) {
+                            nodesMap[otherId] = enriched
+                        } else {
+                            val url = "$srcBaseUrl/$otherId"
+                            // Try to keep project the same as source (IDs in YouTrack often share the same project prefix)
+                            val projectId = src.project.name
+                            nodesMap[otherId] = IssueNode(
+                                id = otherId,
+                                key = otherId,
+                                summary = "",
+                                state = IssueState.Unknown,
+                                url = url,
+                                projectId = projectId
+                            )
+                        }
                     }
 
                     // Create edge even if it was a placeholder node
